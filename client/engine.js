@@ -1,0 +1,210 @@
+// Порции и запасы считаются в граммах, миллилитрах или штуках.
+const keys=Object.keys(prices).sort(), unit=k=>k==='Яйца'?1:1000;
+const rate=(k,s,store=s.store)=>(s.rates[store][k]??offer(k,s,store)?.rate??prices[k])/unit(k);
+function calculate(d,s){
+ let macros=[0,0,0],cost=0;
+ for(const [k,q] of Object.entries(d.items)){
+  cost+=q*rate(k,s);
+  nutrients[k].forEach((v,j)=>macros[j]+=v*q/(k==='Яйца'?1:100));
+ }
+ d.kcal=Math.round(macros[0]*4+macros[1]*9+macros[2]*4);
+ d.macros=macros;d.cost=cost;
+}
+function portions(s){
+ if(!s.house||s.house.length!==s.people)return s.people;
+ return s.house.reduce((sum,m)=>sum+([.5,1,1.5,2].includes(+m.servings)?+m.servings:1),0)
+}
+function add(list,d,n){
+ for(const [k,v] of Object.entries(d.items))list[k]=(list[k]||0)+Math.ceil(v*n);
+ return list;
+}
+function usable(k,s){
+ return s.expiry?.[k]&&s.expiry[k]<localISO()?0:s.stock[k]||0
+}
+function needs(s){
+ const list={};
+ s.plan.forEach((id,i)=>{if(!s.skips?.includes(i)&&!s.made?.includes(i))add(list,dishes[id],portions(s))});
+ for(const id of Object.values(s.extras||{}))if(dishes[id])add(list,dishes[id],portions(s));
+ for(const [k,q] of Object.entries(s.reserve||{}))list[k]=(list[k]||0)+q;
+ return list;
+}
+function bill(s,list=needs(s),shop=s.store){
+ let buy={},use={},extra={},cost=0,waste=0,used=0;
+ for(const [k,q] of Object.entries(list)){
+  const r=rate(k,s,shop),home=Math.min(usable(k,s),q),lack=q-home;
+  const consumed=Math.min(home,Math.max(0,q-(s.reserve?.[k]||0)));if(consumed){use[k]=consumed;used+=consumed*r}
+  const size=packSize(k,s,shop)||1;
+  if(lack){
+   const b=Math.ceil(lack/size)*size;buy[k]=b;cost+=Math.round(b*r*100);
+   if(b>lack){extra[k]=b-lack;waste+=(b-lack)*r}
+  }
+ }
+ return {buy,use,extra,cost:cost/100,waste,used};
+}
+function group(i,s){
+ const n=s.batch[i%3],offset=Math.floor(i/3)%n,start=i-offset*3;
+ return Array.from({length:Math.min(n,(s.length||7)-Math.floor(start/3))},(_,j)=>start+3*j);
+}
+function pool(i,s){
+ return dishes.filter(d=>!s.banned?.includes(d.id)&&(!s.noOven||!d.steps?.some(t=>/духовк|выпекайте/i.test(t)))&&d.breakfast===(i%3===0)&&d.time<=s.time&&d.type<=s.diet&&!s.avoid.some(k=>k in d.items)&&!s.house?.some(m=>m.avoid.some(k=>k in d.items)));
+}
+// Локальная двухслойная сеть ранжирования. Обучающие примеры строятся
+// из каталога, оценок пользователя и текущих запасов, без сетевых запросов.
+function train(s){
+ const liked=s.likes.map(id=>dishes[id]);
+ const fav=new Set(liked.flatMap(d=>Object.keys(d.items)));
+ const samples=dishes.map(d=>{
+  const food=Object.keys(d.items);
+  const x=[1,...keys.map(k=>Number(k in d.items)),d.time/60,d.kcal/700,d.type/3];
+  const home=food.reduce((v,k)=>v+Math.min(1,usable(k,s)/d.items[k]),0)/food.length;
+  const overlap=food.filter(k=>fav.has(k)).length/food.length;
+  const y=.1+.42*Number(liked.includes(d))+.2*overlap+.18*home+.1*(1-Math.min(1,d.time/s.time));
+  return {x,y};
+ });
+ const init=()=>Math.random()*.4-.2;
+ const W=Array.from({length:12},()=>samples[0].x.map(init)),V=W.map(init);
+ const dot=(a,b)=>a.reduce((t,v,i)=>t+v*b[i],0);
+ function predict({x,y},learn){
+  const h=W.map(w=>Math.tanh(dot(w,x))),p=1/(1+Math.exp(-dot(h,V)));
+  if(learn){
+   const delta=.08*(y-p);
+   h.forEach((v,i)=>{
+    const g=delta*V[i]*(1-v*v);
+    x.forEach((a,j)=>W[i][j]+=g*a);
+    V[i]+=delta*v;
+   });
+  }
+  return p;
+ }
+ for(let epoch=0;epoch<10;epoch++)for(const row of samples)predict(row,true);
+ return samples.map(row=>predict(row,false));
+}
+// Comparable staples, regardless of garnish or title.
+function staple(d){
+ const a=d.items,n=d.name.toLowerCase();
+ if(d.id>=234&&d.remote)return Object.keys(a)[0];
+ if(/драники|картофельн/.test(n))return 'Картофель';
+ if(/оладьи|панкейки|блинчики|лепёшка/.test(n))return 'Мука';
+ if(/омлет|яичница|фриттата|яичный блин/.test(n))return 'Яйца';
+ if(/салат из капусты/.test(n))return 'Капуста';
+ if(/зелёный салат/.test(n))return 'Салат';
+ if(/сэндвич|тост|брускетта|гренки|бутерброд/.test(n))return 'Хлеб';
+ return ['Гречка','Пшено','Рис','Спагетти','Овсянка','Чечевица','Гранола','Творог','Йогурт','Картофель','Хлеб','Яйца','Мука'].find(k=>a[k]&&(k!=='Картофель'||a[k]>=150)&&(k!=='Спагетти'||a[k]>=55)&&(k!=='Йогурт'||a[k]>=100))||Object.keys(a)[0]
+}
+function solve(s){
+ const total=(s.length||7)*3;
+ const recent=new Set((s.history||[]).filter(h=>Math.abs(new Date(h.start)-new Date(s.start))<=(s.lookback??30)*86400000&&(s.lookback??30)>0).flatMap(h=>h.plan));
+ const balance=(s.balance??60)/60;
+ const loved=new Set((s.house||[]).flatMap(m=>m.prefer));const priority=dishes.map(d=>Object.keys(d.items).filter(k=>loved.has(k)).length*.85+((s.scores?.[d.id]||3)-3)*1.5-(recent.has(d.id)?1.4*balance:0)+Object.keys(d.items).reduce((a,k)=>a+(s.stock[k]&&s.expiry?.[k]&&s.expiry[k]>=s.start&&(new Date(s.expiry[k])-new Date(s.start))<4*86400000?1.7:0),0));
+
+ const blocks=Array.from({length:total},(_,i)=>group(i,s)).filter((g,i)=>g[0]===i);
+ const pools=[pool(0,s).filter(d=>d.style!=="Десерты"),pool(1,s)];pools.push(pools[1]);
+ if(pools.some(a=>!a.length))return {error:'Нет подходящих блюд для полного дня. Измените время, тип питания или исключения.'};
+ const fixed=new Map();
+ function fits(d,i){
+ const dt=atDay(s.start,Math.floor(i/3)),limit=[0,6].includes(dt.getDay())?s.weekendLimit:s.weekLimit;
+ return !limit||d.time<=limit;
+ }
+ for(const g of blocks){
+ const ids=new Set(g.filter(i=>s.locked.includes(i)).map(i=>s.plan[i]));
+ if(ids.size>1||ids.size&&!pools[g[0]%3].includes(dishes[[...ids][0]]))return {error:'Закреплённые блюда несовместимы с новыми настройками. Снимите закрепление или измените ограничения.'};
+ if(ids.size)fixed.set(g[0],dishes[[...ids][0]]);
+ }
+ blocks.sort((a,b)=>Number(fixed.has(b[0]))-Number(fixed.has(a[0])));
+ const scores=s.ai?train(s):dishes.map(()=>0),base=dishes.map(staple);
+ const options=pools.map(pool=>new Set(pool.map(d=>base[d.id])).size);
+ const protein=dishes.map(d=>['Курица','Говядина','Индейка','Треска','Лосось','Яйца'].find(k=>d.items[k]&&(k!=='Яйца'||d.items[k]>=2)));
+ const filling=dishes.map(d=>d.name.toLowerCase().split(/ с | со /).slice(1).join(' '));
+ const data=dishes.map(d=>Object.entries(d.items)),liked=new Set(s.likes),old=new Set(s.plan);
+ const rates={},sizes={};
+ for(const k of keys){rates[k]=rate(k,s);sizes[k]=packSize(k,s,s.store)||1}
+ function delta(k,q){
+ const shortage=Math.max(0,q+(s.reserve?.[k]||0)-usable(k,s)),buy=Math.ceil(shortage/sizes[k])*sizes[k];
+ return Math.round(buy*rates[k]*100)/100+(s.eco?.45*(buy-q)*rates[k]:0)
+ }
+ function conflicts(plan,g,d){
+ if(s.variety===false&&!s.maxBase)return false;
+ const key=base[d.id],i=g[0],slot=i%3;let occurrences=0;
+ if(s.maxBase){
+ const same=plan.filter((id,j)=>!g.includes(j)&&j%3===slot&&Math.abs(j-i)<21&&base[id]===key&&group(j,s)[0]===j);
+ if(same.length>=s.maxBase)return true;
+ }
+ if(s.variety===false)return false;
+ for(let j=Math.max(0,i-18);j<Math.min(total,i+g.length*3+18);j++){
+ const id=plan[j];if(Math.abs(j-i)>=21||id==null||g.includes(j))continue;
+ if(id===d.id)return true;
+ if(filling[d.id]&&filling[id]===filling[d.id]&&(j%3===slot||g.some(p=>Math.floor(p/3)===Math.floor(j/3))))return true;
+ if(protein[d.id]&&protein[id]===protein[d.id]){
+ if(g.some(p=>Math.floor(p/3)===Math.floor(j/3)))return true;
+ if(j%3===slot&&(s.batch[slot]>1||g.some(p=>Math.abs(p-j)===3)))return true;
+ }
+ if(base[id]!==key)continue;
+ if(g.some(p=>Math.floor(p/3)===Math.floor(j/3)))return true;
+ if(j%3===slot&&(s.batch[slot]>1||Math.abs(j-i)===3||(options[slot]>=4&&++occurrences>=2)))return true;
+ }
+ return false
+ }
+ let best=null,low=Infinity,proposal;
+ function sample(pool){
+ if(pool.length<=110)return pool;
+ const offset=Math.floor(Math.random()*pool.length);
+ const stride=Math.floor(pool.length/95);
+ const result=Array.from({length:95},(_,i)=>pool[(offset+i*stride)%pool.length]);
+ for(const d of pool)if(liked.has(d.id)||s.scores?.[d.id]>=4)result.push(d);
+ return result
+ }
+ for(let trial=0;trial<(total>42?10:18);trial++){
+ const plan=[],used=new Map(),freq=new Map(),list={},slots=[new Map(),new Map(),new Map()];
+ const pressure=(s.eco?1.8:.2)+Math.max(0,1-balance)*3+Math.pow(trial/(total>42?9:17),5)*85;
+ let value=0;
+ for(const g of blocks){
+ const i=g[0],slot=i%3,n=g.length*portions(s);
+ let pick,top=-Infinity;
+ for(const d of fixed.has(i)?[fixed.get(i)]:sample(pools[slot])){
+ if(!fixed.has(i)&&(!fits(d,i)||conflicts(plan,g,d)))continue;
+ const key=base[d.id],same=slots[slot].get(key)||0;
+ let cost=0;
+ for(const [k,q] of data[d.id]){const v=list[k]||0;cost+=delta(k,v+q*n)-delta(k,v)}
+ const appeal=(s.votes?.[d.id]||0)+priority[d.id]+scores[d.id]*4+(liked.has(d.id)?1:0)+Math.random()*2.5-(used.get(d.id)||0)*3*balance-(old.has(d.id)?.8:0)-(freq.get(key)||0)*.65*balance-same*2.7*balance;
+ const deviation=s.cal&&s.target?g.reduce((acc,j)=>{
+ const offset=j-j%3;let energy=d.kcal,remaining=0;
+ for(let p=offset;p<offset+3;p++)if(p!==j){if(plan[p]!=null)energy+=dishes[plan[p]].kcal;else remaining++}
+ return acc+Math.abs(energy-s.target*(1-remaining/3))/(remaining?240:95);
+ },0)/g.length:0;
+ const rank=appeal-pressure*cost/(100*n)-deviation;
+ if(rank>top){top=rank;pick={d,appeal}}
+ }
+ if(!pick)break;
+ const {d,appeal}=pick,key=base[d.id];
+ add(list,d,n);value+=appeal;
+ used.set(d.id,(used.get(d.id)||0)+1);freq.set(key,(freq.get(key)||0)+1);
+ slots[slot].set(key,(slots[slot].get(key)||0)+1);
+ for(const j of g)plan[j]=d.id
+ }
+ if(plan.filter(id=>id!=null).length!==total)continue;
+ const prev=bill({...s,plan});
+ if(prev.cost<low){low=prev.cost;proposal=plan}
+ if(s.target&&s.cal)for(let k=0;k<total;k+=3)value-=Math.abs(sum(plan.slice(k,k+3),'kcal')-s.target)/50;
+ if(s.eco)value-=(prev.cost+prev.waste-prev.used*.3)/35;
+ if(prev.cost<=s.budget&&(!best||value>best.value))best={plan,value}
+ }
+ if(!proposal)return {error:'Не удалось составить меню без повторов. Проверьте рабочий график, увеличьте время готовки, выберите готовку на несколько дней или отключите «Разные блюда».'};
+ if(best&&s.cal&&s.target){
+ for(let pass=0;pass<2;pass++)for(const g of blocks){
+ const i=g[0];if(fixed.has(i))continue;
+ const distance=plan=>g.reduce((v,j)=>{const a=j-j%3;return v+Math.abs(sum(plan.slice(a,a+3),'kcal')-s.target)},0);
+ const start=best.plan;
+ let score=distance(start);
+ for(const d of sample(pools[i%3])){
+ if(d.id===start[i]||!fits(d,i)||conflicts(start,g,d))continue;
+ const plan=start.slice();g.forEach(j=>plan[j]=d.id);
+ const repeat=start.some((id,j)=>!g.includes(j)&&j%3===i%3&&base[id]===base[d.id]);
+ const loss=distance(plan)+(repeat?100:0)+(liked.has(start[i])?25:0)+(old.has(d.id)?30:0);
+ if(loss>=score)continue;
+ const cost=bill({...s,plan}).cost;
+ if(cost<=s.budget&&(!s.eco||cost<=bill({...s,plan:start}).cost)){best.plan=plan;score=loss}
+ }
+ }
+ }
+ return best||{proposal,low,error:'Не удалось уложиться в бюджет. Самый дешёвый найденный вариант — '+rub(low)+'. Измените ограничения или проверьте запасы.'}
+}

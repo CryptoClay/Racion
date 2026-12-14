@@ -1,0 +1,114 @@
+#recipePicker .pickTabs{justify-content:space-between;margin-top:12px;gap:6px}
+#recipePicker .pickTabs i,.stepEdit b,.invHead span{display:inline-grid;place-items:center;min-width:24px;height:24px;border-radius:20px;font-style:normal;font-weight:600;background:#2c383e;font-size:13px}
+#recipePicker .pickTabs [aria-pressed=true] i,.stepEdit b,.invHead span{background:#234640;color:var(--mint)}
+.rPane{min-height:0;padding:0 var(--pad) 14px;overflow:auto;scrollbar-width:thin;scrollbar-color:#415457 transparent}
+.basics>label{margin-top:22px;font-weight:550}
+.basics input,.basics select{font-weight:400}
+.mealPick,.timePick,.mixTools,.portion{display:flex;align-items:center;gap:10px}
+.mealPick{margin:20px 0}
+.mealPick button{flex:1;padding:13px 4px;gap:7px;background:#232d32;font-weight:500}
+.mealPick button[aria-pressed=true],.mixTools [aria-pressed=true]{color:var(--mint);background:#193c36;border-color:#408676}
+.timePick,.mixTools{justify-content:space-between}
+.timePick label{display:flex;align-items:center;gap:7px;margin:0;font-weight:550}
+.timePick svg,.saveLike svg{color:var(--mint)}
+.saveLike{background:#232d32;padding:14px;border-radius:14px}
+.saveLike svg{margin-left:auto}
+.saveLike:has(:checked) svg{fill:currentColor}
+.mix{display:grid;grid-template-rows:auto minmax(0,1fr);padding:0;overflow:hidden}
+.mix>div:first-child{padding:0 var(--pad)}
+.mixTools button{padding:7px 12px;font-size:13px;border-radius:24px;color:var(--mint);background:#213734}
+.mix .stockGroups h3{margin-top:12px;color:var(--mint)}
+.mix .stockLine{min-height:56px;padding:7px 0}
+.stepsPane h3{margin:20px 0 6px}
+.stepEdit{display:flex;gap:10px;align-items:flex-start;margin:16px 0}
+.stepEdit b{margin-top:9px}
+.stepEdit textarea{margin:0;resize:vertical;min-height:100px}
+.stepEdit textarea:focus{outline:1px solid var(--mint)}
+.stepEdit button{margin-top:4px;padding:5px}
+.addStep{width:100%}
+.rBottom{border-top:1px solid var(--line);background:#1b2529}
+.rBottom .pickFoot{border:none}
+.rBottom [role=alert]{padding:12px var(--pad) 0;color:#ffbe87;font-size:14px}
+.portion{padding:14px var(--pad) 0;font-size:14px;flex-wrap:wrap;row-gap:4px}
+.portion b{color:var(--mint);margin-right:auto}
+.portion small{font-size:13px}
+.inventory{background:var(--panel);border:1px solid var(--line);padding:20px 22px 10px;border-radius:19px;margin-bottom:24px}
+.invHead,.invHead>div{display:flex;align-items:center;gap:10px}
+.invHead{justify-content:space-between}
+.invHead svg{color:var(--mint)}
+.invHead span{padding:0 7px}
+.invHead button{padding:5px 0;color:var(--mint);font-size:14px}
+.inventory>small{margin-top:4px}
+.inventory table{width:100%;border-collapse:collapse;table-layout:fixed;margin:14px 0 0;font-size:15px}
+.inventory th,.inventory td{padding:13px 5px;text-align:right;font-weight:450;font-variant-numeric:tabular-nums}
+.inventory th:first-child{text-align:left;width:37%;padding-left:0;overflow-wrap:anywhere}
+.inventory :is(td,th):last-child{padding-right:0}
+.inventory thead th{padding-top:9px;color:var(--muted);font-size:13px}
+.inventory tbody tr{border-top:1px solid var(--line)}
+.inventory tbody td{color:#bdc9ce}
+.inventory tbody td:nth-child(3){color:var(--mint);font-weight:600}
+.inventory tbody tr:hover{background:#ffffff04}
+@media screen{
+#results .tag{font-size:13px;top:12px;left:12px;line-height:1.3}
+#results .name{background:transparent;line-height:1.3}
+#results .bottom small{font-size:12px;font-weight:400}
+#results .meta{gap:7px 16px}
+#results .meta small{width:100%}
+#results .bottom .tint{padding:10px 18px}
+#results .placeholder,.choice .placeholder,.meal .placeholder,dialog .placeholder{background:radial-gradient(circle at 50% 65%,#286357,transparent 65%),repeating-linear-gradient(45deg,#183734 0 16px,#1b3b38 16px 32px);border-radius:11px}
+#results .placeholder{padding-top:25px;border-radius:0}
+#results article:hover,.meal:hover{border-color:#41534f}
+#none{padding:32px;text-align:center;color:#c7d2d7;background:var(--panel);border-radius:18px}
+.basket .list{margin-bottom:16px}
+.product button .src{display:inline-block;font-size:12px;padding:3px 8px;border-radius:8px;background:#213b37}
+.product button .s3{background:#3a3127}
+.product button .s2{background:#25354a}
+.product button i{font-size:21px}
+.receipt label.row input,.searchbar label.flex input,#builder>label.flex input{appearance:none;display:inline-block;width:38px;height:22px;flex:none;border-radius:20px;padding:3px;border:none;background:#47545b;cursor:pointer}
+:is(.receipt label.row,.searchbar label.flex,#builder>label.flex) input:before{content:'';display:block;width:16px;height:16px;border-radius:50%;background:#f0f5f4;transition:transform .15s}
+:is(.receipt label.row,.searchbar label.flex,#builder>label.flex) input:checked{background:var(--mint)}
+:is(.receipt label.row,.searchbar label.flex,#builder>label.flex) input:checked:before{background:#133833;transform:translateX(16px)}
+#builder>label.flex{flex-direction:row-reverse;justify-content:space-between}
+dialog .choice{background:#212b30;border-radius:14px;line-height:1.4}
+dialog .choice:hover{background:#253635}
+dialog li,.cooking p{overflow-wrap:anywhere;white-space:pre-line}
+.meals .ingredients{color:#afbdc1}
+.daytitle h2{letter-spacing:-.03em}
+.mealfoot button{min-height:36px}
+@media(min-width:761px){.labels{position:sticky;top:0;z-index:2;background:#111719f7;backdrop-filter:blur(8px);padding:12px 0;border-radius:10px}.planner .tile{padding:9px}.tile:hover img{transform:scale(1.035)}}
+}
+@media(max-width:760px){
+.inventory{padding:15px 12px 6px}.inventory table{font-size:13px;margin-top:10px}
+.inventory thead th{font-size:12px}.inventory :is(td,th){padding:11px 2px}
+.inventory th:first-child{width:34%}.invHead h3{font-size:17px}
+.filters{gap:6px}.filters button{min-height:36px}
+.searchbar{gap:10px;justify-content:space-between}.searchbar label.flex{font-size:14px;gap:6px}
+.mealfoot button{padding:6px 0}
+}
+@media(max-width:540px){
+#recipePicker .pickTabs button{font-size:13px;gap:5px}
+.mealPick button{font-size:14px}.timePick label{font-size:14px}
+.timePick label svg{display:none}
+.rBottom .pickFoot button{font-size:14px;padding:10px 9px}
+.portion small{width:100%}
+.stepEdit{gap:6px}.stepEdit textarea{padding:10px}
+.inventory th:first-child{width:31%}.inventory thead th:last-child{width:26%}
+.inventory th,.inventory td{font-size:12px}
+.inventory thead th{font-size:11px}
+}
+@media(max-width:365px){
+#recipePicker .pickTabs i{display:none}
+.mealPick svg{display:none}
+.inventory th,.inventory td{font-size:11px}.inventory thead th{font-size:10px}
+}
+#recipePicker[data-stage="0"]{height:min(640px,90dvh)}
+#matches{vertical-align:middle;display:inline-flex;align-items:center;padding:3px 9px;border-radius:20px;letter-spacing:0;background:#23413c;color:var(--mint);font-size:14px}
+@media(min-width:761px){.stat.jump{padding-left:3%;font-weight:400}.stat.jump div small:last-child{font-size:13px;margin-top:3px}.weekrow .tile{font-size:15px;line-height:1.35}.meal .name{margin-bottom:8px}}
+@media(max-width:760px){.daytitle small{font-size:12px}.daytitle h2{font-size:20px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+#showMore{margin:0 auto 30px}
+.varietyLine,.varietyLine span{display:flex;align-items:center;gap:8px}
+.varietyLine{margin:16px 0 0;justify-content:space-between;font-size:14px;color:#c1cfd1}
+.varietyLine svg{color:var(--mint)}
+.varietyLine button{padding:9px 14px;font-size:14px}
+@media(max-width:520px){.varietyLine{font-size:13px;flex-wrap:wrap}.varietyLine button{padding:8px;font-size:13px}.varietyLine svg{display:none}}

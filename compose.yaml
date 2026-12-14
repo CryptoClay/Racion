@@ -1,0 +1,93 @@
+name: ration2
+x-base: &base
+  image: ration-local:2.0
+  build: .
+  restart: unless-stopped
+  depends_on:
+    db: {condition: service_healthy}
+    redis: {condition: service_healthy}
+x-config: &config
+  TZ: Asia/Omsk
+  DATABASE_URL: postgresql://ration:${PG_PASSWORD:?run setup.sh}@db:5432/ration
+  REDIS_URL: redis://redis:6379/0
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ration
+      POSTGRES_USER: ration
+      POSTGRES_PASSWORD: ${PG_PASSWORD:?run setup.sh}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U ration -d ration"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD","redis-cli","ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  api:
+    <<: *base
+    environment:
+      <<: *config
+      RATION_PASSWORD: ${RATION_PASSWORD:?run setup.sh}
+      MEMBERS: ${MEMBERS:-}
+      OLLAMA_URL: ${OLLAMA_URL:-}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:3b}
+      VISION_MODEL: ${VISION_MODEL:-}
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request;urllib.request.urlopen('http://127.0.0.1:8080/health')"]
+      interval: 8s
+      timeout: 5s
+      retries: 15
+  web:
+    image: nginx:alpine
+    restart: unless-stopped
+    ports: ["${BIND_IP:-127.0.0.1}:${PORT:-8080}:80"]
+    volumes: ["./ops/nginx.conf:/etc/nginx/conf.d/default.conf:ro"]
+    depends_on:
+      api: {condition: service_healthy}
+  worker:
+    <<: *base
+    environment: *config
+    command: ["celery","-A","jobs","worker","--beat","--pidfile=/tmp/celery.pid","--schedule=/tmp/celerybeat","--concurrency=2","--loglevel=INFO"]
+    depends_on:
+      api: {condition: service_healthy}
+  telegram:
+    <<: *base
+    profiles: [bot]
+    command: ["python","bot.py"]
+    environment:
+      <<: *config
+      BOT_TOKEN: ${BOT_TOKEN:-}
+      BOT_CHAT_ID: ${BOT_CHAT_ID:-}
+  ollama:
+    image: ollama/ollama:latest
+    restart: unless-stopped
+    profiles: [ai]
+    volumes: [models:/root/.ollama]
+  prometheus:
+    image: prom/prometheus:latest
+    restart: unless-stopped
+    profiles: [monitoring]
+    volumes: ["./ops/prometheus.yml:/etc/prometheus/prometheus.yml:ro","prom:/prometheus"]
+  grafana:
+    image: grafana/grafana:latest
+    restart: unless-stopped
+    profiles: [monitoring]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    ports: ["127.0.0.1:3030:3000"]
+    volumes: ["./ops/datasource.yaml:/etc/grafana/provisioning/datasources/ration.yaml:ro","grafana:/var/lib/grafana"]
+volumes:
+  pgdata: {}
+  models: {}
+  grafana: {}
+  prom: {}

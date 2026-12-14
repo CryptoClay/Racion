@@ -1,0 +1,46 @@
+[hidden]{display:none!important}
+:root{accent-color:var(--mint)}
+.utility,.quick{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:15px 0}
+.utility button,.quick button,.addSnack,.skipped,.storage button,.plot{font-size:14px;font-weight:550;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.utility button:hover,.storage button:hover,.plot:hover,.target{border-color:var(--mint)!important}
+.utility .tint,.utility .lit{color:var(--mint);background:#21413c}
+.utility .primary{background:var(--mint);color:#08241c}
+.utility svg{width:17px}
+.utility input{width:74px}
+.stars{gap:4px}.stars button{padding:7px 10px}
+.addSnack{justify-content:center;width:100%;border-style:dashed;color:var(--mint);padding:16px}
+.skipped,.storage button{display:flex;justify-content:space-between;align-items:center}
+.storage,.miniTable{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:8px;margin:18px 0 0}
+.storage button{text-align:left;background:var(--bg)}
+.storage small{font-size:12px;margin:3px 0}
+.panel+.panel,.layout+.panel,.panel+.inventory{margin-top:16px}
+.panel h3{margin:0 0 10px}.panel .row h3{margin:0}
+.miniTable{grid-template-columns:repeat(4,1fr);font-size:clamp(11px,3vw,15px)}
+.tastes{max-height:34vh;overflow:auto}.tastes select{width:49%}
+.plot{width:100%;display:grid;grid-template-columns:54px auto 96px;padding:13px 6px;border-color:transparent;text-align:left}
+.plot b{text-align:right}.plot .bar{margin:0}
+.plot:nth-child(odd) i{opacity:.75}
+a{color:var(--mint)}
+#notice,#clock{position:fixed;z-index:9999;bottom:95px;left:50%;transform:translateX(-50%);background:var(--mint);color:#102a25;padding:12px 16px;box-shadow:0 8px 36px #0005;border-radius:14px;max-width:90%;width:max-content;display:flex;align-items:center;gap:12px}
+#clock{bottom:auto;top:8px;left:auto;right:4px;transform:none}
+fieldset{border:0;padding:4px;min-width:0}fieldset select{flex:2}fieldset input{flex:1}
+dialog textarea,dialog input,dialog select{min-width:0}dialog textarea{width:100%}
+.days{display:flex;overflow:auto;scrollbar-width:thin}.days button{flex:1;min-width:calc((100% - 36px)/7);white-space:nowrap;justify-content:center}
+.filters{flex-wrap:wrap}
+main{animation:appear .24s ease-out}
+@keyframes appear{from{opacity:.7;transform:translateY(3px)}}
+@media screen and (min-width:1210px){body{padding-left:206px}header{position:fixed;inset:0 auto 0 0;width:206px;border-right:1px solid var(--line)}header .wrap{height:100%;padding:35px 8px;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:32px}#logo{padding-left:12px}nav{flex-direction:column;align-items:stretch}nav button{justify-content:flex-start}#prefs{margin-top:auto}}
+@media(min-width:901px) and (max-width:1209px){nav{gap:0}nav button{font-size:14px;padding:10px}#prefs span{display:none}}
+@media(max-width:900px){body{padding-bottom:88px}nav{display:grid;grid-template-columns:repeat(6,1fr);position:fixed;inset:auto 0 0;width:100%;padding:6px 2px calc(7px + env(safe-area-inset-bottom));background:var(--panel);z-index:15;gap:0}nav button{display:flex;flex-direction:column;gap:5px;font-size:clamp(9px,2.52vw,13px);padding:9px 0;white-space:nowrap}nav button svg{display:block;width:20px;height:20px}.days button{flex-direction:column;gap:2px}.utility button{padding:9px;font-size:13px}.utility{gap:6px}.utility:not(.stars) button{flex-grow:1}.mealfoot button{font-size:12px;padding:5px 2px}.mealfoot{gap:3px}.mealfoot svg{width:16px}}
+@media(max-width:520px){.days button{min-width:calc((100% - 12px)/7)}.stars button{padding:6px}.panel .row select{max-width:65%}.mealfoot button svg{display:none}}
+@media screen{
+html[data-theme=light]{color-scheme:light;--bg:#edf3f1;--panel:#fff;--line:#d5e3df;--muted:#526563;--mint:#0a7a65}
+[data-theme=light] body{color:#162e2b;background:var(--bg)}
+[data-theme=light] :is(header,nav,dialog,button,select,input,textarea,.meal,.tile,.panel,.weekday,.inventory,.stat,.list,.days,.card,.switcher,.stockLine,.pickTop,.pickBottom,.rPane,.segments,.ring>div,.layout>section,.legend span:before){background:#fff;color:#183632;border-color:var(--line)}
+[data-theme=light] :is(.primary,button.active,.days button.chosen,#notice,#clock){background:#0b7965;color:#fff}
+[data-theme=light] :is(.tint,.lit,button:hover,button[aria-pressed=true]:not(.chosen),.choice:hover){background:#dbf4eb;color:#096553}
+[data-theme=light] :is(.days b,.name,.mealbody,.ingredients,.meta,.tile span,.panel b,.stat b,.choice div,.price,.item,.money,.product,.bar+small){color:inherit}
+[data-theme=light] :is(.bar,.divider){background:#dce8e4}
+}
+@media print{.utility,.addSnack,#notice,#clock{display:none}}
+

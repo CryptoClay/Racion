@@ -1,0 +1,118 @@
+/* Shared primitives for profile, analytics and groceries. */
+.rx{--ink:#f3f7f8;--soft:#ffffff07;--border:var(--line);--blue:#8ebeff;--orange:#ffc086;--purple:#bbb1ff;--pad:22px;--g:18px;color:var(--ink);font-variant-numeric:tabular-nums}
+[data-theme=light] .rx{--ink:#1a3531;--soft:#0b796509;--blue:#2667b1;--orange:#9a520d;--purple:#6647aa}
+.rx :is(h1,h3,p,label,small,button,select,input){margin:0}
+.rx h3{font-size:19px;font-weight:650;line-height:1.35;display:flex;align-items:center;gap:9px}
+.rx b,.rx strong{font-weight:620}.rx svg{width:18px;height:18px}
+.rx small,.rxHint,.rxText,.rxInfo,.rxEmpty p,.rxAvg{font-size:14px;color:var(--muted);font-weight:420;line-height:1.5}
+.rx small{font-size:13px}
+.rxHead,.rxLine,.rxActions,.rxHint,.rxBar,.rxPref,.rxExpense,.rxBrand,.rxPair,.rxFilters,.rxTabs{display:flex;align-items:center;gap:10px}
+.rxHead,.rxLine,.rxBar,.rxPref{justify-content:space-between}
+.rxHead{margin:34px 0 25px;flex-wrap:wrap}
+.rxHead .rxHint{margin-top:7px;gap:8px}
+.rx button,.rx select{font-size:14px;padding:10px 14px;min-height:40px;line-height:1.35;gap:8px;font-weight:550}
+.rx select{width:auto;max-width:100%;padding-right:30px}
+.rx button:disabled{opacity:.52}
+.rx .rxActions{flex-wrap:wrap;gap:8px}
+.rxGrid,.rxStack,.rxTrio{display:grid;gap:var(--g);align-items:start;min-width:0}
+.rxGrid{grid-template-columns:minmax(0,1.9fr) minmax(323px,1fr)}
+.rxTrio{grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch;margin-bottom:var(--g)}
+.rx .rxBox{background:var(--panel);border:1px solid var(--border);border-radius:20px;min-width:0;padding:var(--pad)}
+.rx .rxLine>svg{color:var(--mint)}
+.rx .rxText{margin-top:10px}
+.rx .rxMore,.rx .rxLink,.rx .rxColumn,.rx .rxFood button{padding:0;min-height:0;border:0;border-radius:0;background:transparent;text-align:left;color:inherit;box-shadow:none}
+.rx .rxMore{color:var(--mint);min-height:32px;gap:6px}
+.rx .rxMore svg{width:16px}
+.rx .rxLink{display:flex;align-items:center;gap:13px;width:100%;padding:14px 0;text-decoration:none;font-size:15px;line-height:1.4;font-weight:550}
+.rx .rxLink>span:nth-child(2){flex:1;overflow-wrap:anywhere}
+.rx .rxLink>svg,.rx .rxFood button>svg{margin-left:auto;color:var(--muted);width:16px}
+.rx .rxLink small{margin-top:3px}
+.rx .rxLink+.rxLink,.rx .rxPref+.rxPref,.rxLog{border-top:1px solid var(--border)}
+.rx .rxLink:last-child,.rx .rxPref:last-child{padding-bottom:1px}
+.rx .rxLink:hover,.rx .rxMore:hover,.rx .rxFood button:hover strong,.rx .rxGroup summary:hover,.rxInfo summary:hover{color:var(--mint)}
+.rxMark,.rxAvatar,.rxRadio,.rxCount,.rxBrand i{display:inline-grid;place-items:center;flex:none}
+.rxMark,.rxAvatar{width:40px;height:40px;border-radius:13px;color:var(--tone,var(--mint));background:color-mix(in srgb,currentColor 11%,transparent)}
+.rxMark svg{width:21px;height:21px}
+.rx .orange{--tone:var(--orange)}.rx .blue{--tone:var(--blue)}.rx .purple{--tone:var(--purple)}
+.rxCount{min-width:25px;padding:3px 8px;font-size:13px;font-weight:550;border-radius:9px;background:color-mix(in srgb,var(--mint) 10%,transparent);color:var(--mint);white-space:nowrap}
+.rxEmpty{margin:17px 0 12px;border-radius:15px;display:flex;align-items:center;gap:14px;padding:17px;background:var(--soft)}
+.rxEmpty p{margin-top:3px}.rxEmpty .rxMark{width:46px;height:46px}
+.rxInfo summary,.rxLog summary{list-style:none;display:flex;gap:10px;align-items:center;cursor:pointer;line-height:1.5;padding:6px 0;font-weight:510}
+.rxInfo summary:after,.rxLog summary:after{content:'+';font-size:19px;margin-left:auto}
+.rxInfo[open] summary:after,.rxLog[open] summary:after{content:'−'}
+.rx .rxPref{padding:16px 0;font-size:15px;font-weight:520}
+.rx .rxPref small{margin-top:4px}
+.rxPref select{min-width:180px;background-color:var(--bg)}
+.rx .rxSwitch{appearance:none;display:block;width:44px;height:25px;flex:none;padding:3px;border:0;border-radius:18px;background:#627075;cursor:pointer}
+.rxSwitch:before{content:'';display:block;width:19px;height:19px;border-radius:50%;background:#fff;transition:transform .18s}
+.rx .rxSwitch:checked{background:var(--mint)}
+.rxSwitch:checked:before{transform:translateX(19px);background:#123a32}
+[data-theme=light] .rxSwitch:checked:before{background:white}
+.rxSlim .rxLink{padding:12px 0;font-weight:500;gap:12px}
+.rxSlim .rxMark{width:24px;height:24px;background:none;color:var(--muted)}
+.rxSlim .rxMark svg{width:18px;height:18px}
+.rx .rxStat{display:flex;justify-content:start;align-items:flex-start;text-align:left;gap:14px;transition:border-color .2s}
+.rx .rxStat:hover,.rx .rxStore:hover{border-color:var(--mint);color:var(--ink)}
+.rxStat>span:last-child{color:var(--muted);font-weight:450}
+.rxStat b,.rxStore>b,.rxAmount{display:block;color:var(--ink);font-size:clamp(21px,1.8vw,27px);font-weight:660;letter-spacing:-.7px;line-height:1.25;margin:6px 0}
+.rxStat.orange b,.rx .rxWarn{color:var(--orange)}
+.rxAvg{margin:13px 0 8px}.rxAvg b{color:var(--ink)}
+.rxScroll{overflow-x:auto;scrollbar-color:var(--line) transparent;scrollbar-width:thin;margin-bottom:10px}
+.rxBars{display:grid;grid-template-columns:repeat(var(--num),minmax(83px,1fr));min-width:calc(var(--num)*83px);height:260px;padding:36px 0 39px;background:repeating-linear-gradient(to top,var(--border) 0 1px,transparent 1px 25%);background-origin:content-box;background-clip:content-box}
+.rx .rxColumn{display:flex;align-items:flex-end;justify-content:center;position:relative;width:100%;height:100%;overflow:visible}
+.rxRod{display:block;position:relative;width:min(54%,54px);border-radius:9px 9px 2px 2px;background:linear-gradient(to bottom,var(--mint),color-mix(in srgb,var(--mint) 30%,transparent));transition:.2s}
+.rxRod b,.rxDay{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap;line-height:1.2;font-size:13px}
+.rxRod b{bottom:calc(100% + 10px);font-weight:530}
+.rxDay{top:calc(100% + 12px);color:var(--muted);display:flex;gap:5px}
+.rxColumn:hover .rxRod,.rxColumn:focus-visible .rxRod{background:var(--mint)}
+.rxColumn:hover .rxDay{color:var(--mint)}
+.rx .rxDish{padding:11px 0;gap:11px;font-size:14px}
+.rxDish img,.rxDish .placeholder{width:46px;height:46px;object-fit:cover;border-radius:12px;flex:none;overflow:hidden;font-size:0}
+.rxDish+.rxMore{margin-top:6px}
+.rxPair{margin:18px 0;gap:18px}.rxPair span{flex:1;color:var(--muted);font-size:13px}.rxPair b{display:block;font-size:18px;color:var(--ink);margin-top:4px}
+.rxLog{padding:7px 0;font-size:14px}.rxLog summary b{margin-left:auto}.rxLog summary:after{margin:0}
+.rx .rxStore{display:block;text-align:left;padding:18px 21px}
+.rx .rxStore[aria-pressed=true]{border-color:var(--mint);background:linear-gradient(115deg,color-mix(in srgb,var(--mint) 13%,var(--panel)),var(--panel))}
+.rxBrand{margin-bottom:13px;font-size:16px;font-weight:620}
+.rxBrand i{width:30px;height:30px;color:white;background:#2c9056;border-radius:9px;font-weight:750;font-size:17px;font-style:normal}
+.rxStore:nth-child(2) i{background:#d54e44}.rxStore:nth-child(3) i{background:#325fa4;color:#ffdf62}
+.rxRadio{width:20px;height:20px;border:1px solid var(--muted);border-radius:50%;margin-left:auto}
+.rxStore[aria-pressed=true] .rxRadio{background:var(--mint);color:var(--panel);border-color:transparent}.rxRadio svg{width:15px;stroke-width:3}
+.rxBar{margin:0 0 17px;flex-wrap:wrap}
+.rxFilters{flex-wrap:wrap;gap:12px;margin-bottom:14px}
+.rxTabs{gap:4px;flex-wrap:wrap}.rx .rxTabs button{border:0;background:transparent;color:var(--muted);padding:8px 11px;border-radius:10px;min-height:36px}
+.rxTabs b{font-size:12px}.rx .rxTabs [aria-pressed=true]{color:var(--mint);background:color-mix(in srgb,var(--mint) 12%,transparent)}
+.rx .rxSearch{display:flex;align-items:center;height:39px;background:var(--bg);border:1px solid var(--line);padding:0 12px;border-radius:11px;gap:8px;min-width:132px;width:36%;color:var(--muted)}
+.rx .rxSearch input{width:100%;min-width:0;padding:0;background:none;color:var(--ink);border:0;height:100%;font-size:14px}
+.rx .rxSearch:focus-within{border-color:var(--mint)}
+.rxGroup summary{display:flex;align-items:center;gap:8px;list-style:none;cursor:pointer;font-size:15px;color:var(--mint);font-weight:610;background:var(--soft);border-radius:11px;padding:11px 12px}
+.rxGroup summary b{margin-left:auto;color:var(--muted);font-weight:490;font-size:14px;white-space:nowrap}
+.rxGroup[open] summary svg{transform:rotate(90deg)}
+.rxGroup+.rxGroup{margin-top:9px}
+.rxFood{display:flex;align-items:center;gap:4px}
+.rxFood+.rxFood{border-top:1px solid var(--line)}
+.rx .rxFood label{padding:15px 10px;cursor:pointer;position:relative;display:grid;place-items:center}
+.rxFood input{position:absolute;opacity:0;width:22px;height:22px;cursor:pointer}
+.rxFood label span{width:22px;height:22px;color:transparent;border:1.5px solid var(--muted);border-radius:7px;display:grid;place-items:center}
+.rxFood input:focus-visible+span{outline:2px solid var(--mint);outline-offset:3px}
+.rxFood input:checked+span{color:var(--panel);border-color:var(--mint);background:var(--mint)}
+.rxFood .rxSku{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
+.rxFood.rxDone button{opacity:.55}.rxDone strong{text-decoration:line-through}
+.rx .rxFood button{flex:1;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) max-content 16px;gap:16px;align-items:center;padding:15px 0;font-size:15px}
+.rxFood small{margin-top:4px}.rxFood button span+span{text-align:right}
+.rxFood .rxBadge{font-size:12px;justify-content:end;color:var(--t);background:transparent}
+.rxSource0{--t:var(--mint)}.rxSource1{--t:var(--purple)}.rxSource2{--t:var(--blue)}.rxSource3{--t:var(--orange)}
+.rxSplit{display:flex;gap:3px;height:7px;background:var(--line);border-radius:6px;overflow:hidden;margin:17px 0 11px}
+.rxSplit span,.rxExpense i{background:var(--t)}
+.rxExpense{padding:6px 0;font-size:14px;color:var(--muted)}.rxExpense i{height:8px;width:8px;border-radius:50%}.rxExpense b{color:var(--ink);margin-left:auto;font-weight:540}
+.rxProgress{border-top:1px solid var(--line);margin:15px 0;padding-top:12px;font-size:14px}.rxProgress .rxSplit{margin:7px 0}
+.rxBill .rxActions .primary{flex:1}
+.rxShopping .rxPref{font-size:14px}.rxShopping .rxPref:last-of-type{margin-bottom:12px}
+.rxMenu .rxLink{font-size:16px}
+@media(max-width:1050px){.rx{--pad:17px;--g:14px}.rxGrid{grid-template-columns:minmax(0,1.65fr) minmax(295px,1fr)}.rx .rxStat{gap:9px}.rxStat .rxMark{width:34px;height:34px}.rx .rxSearch{width:100%}}
+@media(max-width:850px){.rxGrid{grid-template-columns:1fr}.rx .rxStat{display:block}.rxStat .rxMark{margin-bottom:9px}.rx .rxStore{padding:14px}.rxHead{margin:24px 0 18px}.rx .rxSearch{width:39%}.rxBrand{font-size:14px}.rxRadio{display:none}.rxShopping .rxBill{grid-row:1;grid-template-columns:repeat(2,minmax(0,1fr))}.rxBill .rxInfo{grid-column:1/-1}.rxBill .rxExpense{display:none}.rxBill .rxProgress{margin:10px 0}.rxBar .rxHint{order:2}.rxBar{gap:10px}}
+@media(max-width:650px){.rx{--pad:15px;--g:12px}.rx .rxBox{border-radius:17px}.rxHead h1{font-size:28px}.rx .rxSearch{width:100%}.rx .rxStat{display:flex;align-items:center;gap:12px;padding:12px 15px}.rxStat>span:last-child{flex:1;display:grid;grid-template-columns:1fr auto;align-items:center;font-size:13px;gap:3px}.rxStat small{grid-column:1/-1;font-size:12px}.rxStat b{margin:0;font-size:17px}.rxStat .rxMark{margin:0}.rxTrio{grid-template-columns:1fr;gap:8px}.rxShops{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.rx .rxStore{padding:11px 6px;text-align:center}.rxStore b{font-size:clamp(13px,3.8vw,18px);letter-spacing:-.5px}.rxBrand{flex-direction:column;gap:6px;margin-bottom:6px;font-size:13px}.rxStore small{display:block;font-size:11px}.rx .rxLine{flex-wrap:wrap;gap:8px}.rx h3{font-size:17px}.rx .rxPref{font-size:14px}.rxPref select{min-width:0;max-width:47%;padding-left:9px;padding-right:20px;font-size:13px}.rxPref small{font-size:12px}.rx .rxInfo{font-size:13px}.rx .rxActions{gap:6px;width:100%}.rxActions>:not(.rxMore){flex:auto;justify-content:center}.rx button,.rx select{font-size:13px;padding:9px 10px}.rxActions svg{width:16px}.rxBar .rxActions button{padding:8px 6px;gap:5px}.rxBar .rxActions button:first-child svg{display:none}.rx .rxItems{padding:12px}.rxShopping .rxBill{display:flex;flex-direction:column;align-items:stretch}.rxBill .rxBox:first-child{display:grid;grid-template-columns:1fr auto;align-items:center}.rxBill .rxBox:first-child>*{grid-column:1/-1}.rxBill .rxBox:first-child>.rxLine{grid-column:1}.rxBill .rxBox:first-child>.rxAmount{grid-column:2;grid-row:1;font-size:21px}.rxBill .rxBox:first-child>.rxLine svg,.rxBill .rxBox:first-child>.rxSplit{display:none}.rxBill .rxBox:nth-child(2),.rxBill .rxInfo{order:2}.rxShopping .rxBill,.rxShopping>.rxStack{display:contents}.rxShopping .rxItems{grid-row:2}.rxShopping .rxBill .rxBox:first-child{grid-row:1}.rx .rxFood button{gap:8px;font-size:14px;grid-template-columns:minmax(0,1fr) max-content}.rxFood button>svg{display:none}.rx .rxFood label{padding:12px 6px}.rxFood small{font-size:12px}.rxGroup summary{font-size:13px;gap:5px;padding:10px 6px}.rxGroup summary b{font-size:12px}.rx .rxTabs button{padding:7px 10px}.rxTabs{width:100%;justify-content:space-between}.rx .rxMenu .rxLink{font-size:14px}.rx .rxMore{padding:0}.rxGrid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:390px){.rxBar .rxActions button svg{display:none}.rx .rxStore{padding:10px 4px}.rx .rxActions button{font-size:12px}.rxBrand{font-size:12px}.rx .rxPref:has(select){align-items:stretch;flex-direction:column}.rxPref select{max-width:100%;width:100%}.rx .rxTabs button{padding:6px}.rxStat b{font-size:15px}.rxStat .rxMark{display:none}}
+@media print{.rxActions,.rxSearch,.rxMore{display:none}.rx{--ink:black}.rxRod{print-color-adjust:exact}}
+.rx select[aria-label="Показатель графика"]{padding-right:34px;background-position:right 10px center}
+@media(max-width:370px){.rx select[aria-label="Показатель графика"]{width:100%}}

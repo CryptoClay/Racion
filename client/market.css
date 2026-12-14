@@ -1,0 +1,121 @@
+@media screen{
+:root{--panel:#1b2226;--line:#303a40;--bg:#101518;--muted:#a9b7bf;--mint:#61e5c4}
+body{background:radial-gradient(ellipse 75% 460px at 72% -140px,#21473e88,transparent),var(--bg);font-family:Inter,"Segoe UI",system-ui,sans-serif}
+header{background:#151c1ff5;border-color:#263035}
+header .wrap{height:68px}
+#logo svg{border-radius:13px;transform:rotate(-5deg)}
+h1,h2,.money{letter-spacing:-.04em}
+h1{font-weight:680;line-height:1.15}
+.primary{background:var(--mint);box-shadow:0 3px 18px #25e3b416}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--mint);outline-offset:2px}
+nav button.active,.tint,.switcher button.tint{background:#21413c;color:var(--mint)}
+.days{padding:5px;border-radius:17px}
+.days button{padding:12px 0;background:none}
+.daytitle{margin:22px 0 14px}
+.meal{gap:20px;grid-template-columns:34% minmax(0,1fr)}
+.meal,.panel,.grid article,.list{box-shadow:0 5px 16px #0001}
+.meal .photo{min-height:180px}
+.meal .name{margin:4px 0 5px;letter-spacing:-.025em}
+.ingredients{color:var(--muted);font-size:13px;margin-bottom:12px;line-height:1.4}
+.meal .meta{gap:13px;color:#dce7e9;font-size:13px}
+.meal .meta span:last-child{margin-left:auto;font-weight:600}
+.meal .meta svg{color:var(--muted)}
+.mealfoot button{padding:6px 2px}
+.meals,.layout>aside{gap:15px}
+.found{margin-top:5px}
+.panel:has(.found),.receipt{background:linear-gradient(125deg,#203431,#192427 85%);border-color:#324841}
+.panel:has(.found) button{background:var(--mint);color:#10372e}
+.panel:has(.found) button b{background:#123a3220}
+.stat.jump{border:0;text-align:left;background:none}
+.jump:hover b{color:var(--mint)}
+.weekday{background:#191f23;border-color:var(--line)}
+.focusDay .weekday{background:#1d3b36;border-color:#387e70;color:var(--mint)}
+.tile{background:var(--panel);font-weight:550}
+.weekrow{gap:8px;margin-bottom:8px}
+.filters button{padding:8px 15px;border-radius:24px;font-size:14px}
+#results .content{display:flex;flex-direction:column;flex:1}
+#results article{display:flex;flex-direction:column}
+#results .photo{flex:none}
+#results .bottom b{font-size:18px}
+.pantryStats{margin-bottom:20px}
+.empty{display:grid;justify-items:center;gap:18px;padding:45px 0;text-align:center}
+.empty svg{width:50px;height:50px;color:var(--mint)}
+dialog{border-radius:22px;background:#1a2226}
+dialog>.row:first-child{position:sticky;top:-24px;z-index:3;background:#1a2226;padding:14px 0;border-bottom:1px solid var(--line);margin-top:-18px}
+#builder .sectionLabel,#builder details{padding-top:16px;border-top:1px solid var(--line);font-weight:600;margin:22px 0 5px}
+#builder summary{margin:0 0 10px}
+#builder>.primary{position:sticky;bottom:-12px;width:100%;box-shadow:0 5px 20px #1119}
+#builder>label.flex{background:#222c30;padding:12px;border-radius:12px;margin:6px 0}
+}
+.shopTools select{width:auto;margin:0;padding-right:37px}
+.shopTools button{height:49px;white-space:nowrap}
+.shops{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.shops button{display:grid;gap:4px;text-align:left;justify-content:stretch;border-radius:18px;padding:17px 21px}
+.shops i{font-style:normal;background:#cf413d;color:#fff;border-radius:9px;font-size:17px;display:grid;place-items:center;width:29px;height:29px;font-weight:750}
+.shops button:first-child i{background:#389355}
+.shops button:last-child i{background:#315c9b;color:#ffdd53}
+.shops button[aria-pressed=true]{border-color:#54c7ac;background:linear-gradient(110deg,#1d3b35,#192e2a)}
+.shops button b{font-size:24px;letter-spacing:-.03em;margin-top:6px}
+.shops svg,.sync button,.sku a,a{color:var(--mint)}
+.sync{margin:6px 0 15px}
+.sync button,.receipt button.plain{font-size:14px;width:auto;margin:0;padding:9px 0;white-space:nowrap}
+.receipt button:disabled{opacity:.55}
+.segments{gap:6px;margin-bottom:12px}
+.segments button{font-size:14px;padding:8px 14px;border-radius:24px;gap:7px}
+.segments b{font-weight:500;opacity:.8}
+.segments [aria-pressed=true]{background:#24443e;border-color:#315f54;color:var(--mint)}
+.basket .list{padding-top:0}
+.aisle{font-size:14px;letter-spacing:.01em;padding:19px 0 6px}
+.product{display:flex;align-items:center}
+.product+.product{border-top:1px solid var(--line)}
+.product label{margin:0;padding:15px 15px 15px 0;cursor:pointer}
+.product input{cursor:pointer;width:21px;height:21px}
+.product button{background:none;min-width:0;flex:1;border:0;text-align:left;justify-content:space-between;padding:13px 0;gap:12px}
+.product button span:first-child{min-width:0;flex:1}
+.product button strong{font-weight:580}
+.product button small{display:block;font-size:13px;margin-top:4px;font-weight:400;line-height:1.4}
+.product button span:first-child small{overflow-wrap:anywhere}
+.product button span:nth-child(2){text-align:right;white-space:nowrap;font-size:15px}
+.product button i{color:var(--muted);font-style:normal;font-size:24px}
+.product.done button{opacity:.58}
+.done strong{text-decoration:line-through}
+.product button:hover strong,.s0,.s1{color:var(--mint)}
+.s2{color:var(--blue)}.s3{color:var(--amber)}
+.receipt .money{font-size:30px;margin:7px 0 18px}
+.receipt .row{font-size:15px}
+.receipt .part{margin:9px 0;color:#d5e0e1}
+.receipt .part b{font-weight:550}
+.receipt .bar{margin:4px 0 22px}
+.fine{padding:0 6px;color:var(--muted);font-size:14px;line-height:1.65}
+.sku{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px 0;border-top:1px solid var(--line);font-size:15px}
+.sku small{font-size:13px;margin-top:5px;flex-wrap:wrap}
+.sku>div:last-child{display:grid;justify-items:end;gap:6px;flex:none}
+.sku button,.current button{font-size:14px;padding:8px 11px}
+.current{background:#243335;padding:16px;border-radius:14px;margin-bottom:16px}
+.current p{font-size:14px;margin:8px 0}
+@media(min-width:851px){.basket aside{position:sticky;top:14px}}
+@media(max-width:850px){.basket aside{grid-row:1;align-items:center}.shops button{padding:12px}.shops small{font-size:12px}}
+@media(max-width:760px){
+dialog>.row:first-child{top:-16px}
+header .wrap{height:58px}.days button{padding:7px 0 11px}
+nav{background:#192125f7;backdrop-filter:blur(15px)}
+.shopTools{width:100%;gap:6px}.shopTools select,.shopTools button{font-size:14px;padding:9px;height:43px;width:auto}.shopTools select{padding-right:26px;flex:1}
+.shops{gap:6px}.shops button{padding:10px 6px;border-radius:12px;gap:4px}.shops strong{font-size:13px;gap:4px}.shops i,.shops svg{display:none}.shops button b{font-size:clamp(13px,3.8vw,19px);margin:0}.shops small{font-size:11px;line-height:1.4}
+.shops button[aria-pressed=true] strong{color:var(--mint)}
+.basket aside{gap:9px}.fine{font-size:12px;line-height:1.4}.receipt .money{font-size:22px;margin:2px 0 9px}.receipt{padding:14px}.receipt .divider{margin:9px 0}.receipt .bar{margin-bottom:10px}.receipt label.row,.receipt .part{margin:6px 0;font-size:14px}
+.segments button{font-size:13px;padding:8px 9px;gap:4px}.segments{gap:4px;flex-wrap:wrap}
+.product button{gap:6px;font-size:14px}.product button span:nth-child(2){font-size:14px}.product label{padding-right:10px}.product button small{font-size:12px}
+.pantryStats .stat:last-child,.stats .stat:last-child:nth-child(3){grid-column:1/-1}
+.ingredients{display:none}.meal{gap:12px}.meal .meta{gap:7px;font-size:12px}.meal .meta span:last-child{margin:0}
+}
+@media(max-width:530px){.meal{grid-template-columns:31% minmax(0,1fr)}.meal .photo{min-height:146px}.mealfoot button{font-size:13px}.meal .name{font-size:17px}.filters button{padding:7px 10px;font-size:13px}}
+@media(max-width:370px){.shops strong,.segments button{font-size:12px}.shops button{padding:8px 4px}.shopTools button{padding:7px}.shopTools select{min-width:75px}.mealfoot button{font-size:12px}}
+@media print{.shopTools,.sync,.segments,.receipt button,.fine{display:none}.product,.sku{break-inside:avoid}}
+.fold{display:none}
+@media(max-width:850px){
+.receipt .fold{display:flex;float:right;color:var(--mint);padding:0 0 2px 6px;font-size:13px}
+.basket aside:not(.expanded){grid-template-columns:100%}
+.basket aside:not(.expanded) :is(.part,.divider,.fine,.receipt label,.receipt>small,.receipt svg){display:none}
+.receipt .money{margin-bottom:0}
+.receipt .bar{margin-bottom:2px}
+}
