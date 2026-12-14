@@ -17,7 +17,7 @@ async function checkExpiry(){
  const sw=await navigator.serviceWorker?.getRegistration()
  if(sw?.active)await sw.showNotification('Проверьте сроки продуктов',{body})
  else new Notification('Проверьте сроки продуктов',{body})
- state.lastNotice=localISO();localStorage.setItem('ration2',JSON.stringify(state))
+ state.lastNotice=localISO();account.store(state)
  }catch{}
 }
 setInterval(checkExpiry,3600000)

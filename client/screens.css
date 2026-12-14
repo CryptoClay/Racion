@@ -116,3 +116,12 @@
 @media print{.rxActions,.rxSearch,.rxMore{display:none}.rx{--ink:black}.rxRod{print-color-adjust:exact}}
 .rx select[aria-label="Показатель графика"]{padding-right:34px;background-position:right 10px center}
 @media(max-width:370px){.rx select[aria-label="Показатель графика"]{width:100%}}
+#waitLogin{padding:24px;text-align:center;color:#5bd1b8}
+.rx .acct .acct-sync,.rx .acct h3{display:flex;align-items:center;gap:10px}
+.rx .acct .acct-sync{background:#52dcb411;color:var(--accent,#51c7a6);border:0;width:100%;margin:16px 0 6px;justify-content:flex-start}
+.acct-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:15px 0}
+.acct-row b{flex:1;overflow-wrap:anywhere}
+.acct-row button{font-size:13px;width:auto;padding:8px;min-height:40px}
+.acct h3{overflow-wrap:anywhere;min-width:0}
+#passwd label,#addAcct label{margin:14px 0;display:block}
+#passwd [role=alert],#addAcct [role=alert]{color:#ffae7e}

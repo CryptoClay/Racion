@@ -29,7 +29,7 @@ let page=6,day=0;
 let state={budget:4500,people:1,time:40,diet:3,cal:true,avoid:[],likes:[],checked:[],
  plan:[0,1,2,3,7,8,6,4,10,9,5,11,12,16,22,13,23,19,14,24,27]};
 const initial=JSON.parse(JSON.stringify(state));
-try{state=JSON.parse(localStorage.getItem('ration2')||localStorage.getItem('ration1'))||state}catch{}
+try{state=account.initial||state}catch{}
 state={...initial,variety:true,locked:[],target:0,city:"omsk",stock:{},batch:[1,1,1],rates:[{},{},{}],store:0,pack:true,eco:false,ai:true,custom:[],...state};
 // Translate legacy array positions, including any personal recipes interleaved with downloads.
 const builtInCount=dishes.length;
@@ -147,7 +147,7 @@ function render(){
  updatePeriod();
  dishes.forEach(d=>calculate(d,state));
  let warning='';
- try{localStorage.setItem('ration2',JSON.stringify(state))}catch{warning='<p class="warn">Браузер не сохранил изменения. Проверьте доступ к локальному хранилищу.</p>'}
+ try{account.store(state)}catch{warning='<p class="warn">Браузер не сохранил изменения. Проверьте доступ к локальному хранилищу.</p>'}
  $('nav').innerHTML=[6,0,2,1,3,4,5].map(i=>`<button class="${i===page?'active':''}" onclick="go(${i})">${icon(['calendar','cart','chef','home','chart','user','dashboard','family'][i])}${innerWidth<=1209?["План","Покупки","Рецепты","Запасы","Итоги","Профиль","Главная","Семья"][i]:tabs[i]}</button>`).join('');
  $('main').innerHTML=warning+[menu,shopping,catalog,pantry,analytics,profile,()=>'<div id="today"></div>',familyPage][page]();
  if(page===6)todayDashboard();if(page===7)bindFamily();

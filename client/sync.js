@@ -10,7 +10,7 @@ async function cryptCopy(password,data,restore=false){
  return 'v1.'+btoa(str)
 }
 async function cloud(file=false){
- dialog('Синхронизация','<p>Проверяем доступ…</p>');
+ dialog('Резервные копии','<p>Проверяем доступ…</p>');
  let versions=[];
  if(!file){
  try{const r=await fetch('/api/sync',{cache:'no-store'});
@@ -18,7 +18,7 @@ if(r.status===401)throw Error();
  if(!r.ok)throw Error();versions=(await r.json()).versions
  }catch{return dialog('Нет связи с сервером','<button onclick="cloud(true)">Копия в файл</button>')}
  }
- dialog(file?'Резервная копия':'Синхронизация',`<p>План, профиль семьи, история, запасы и рецепты будут зашифрованы в браузере. Сохраните пароль отдельно. Восстановить его нельзя.</p><input type="password" id="secret" placeholder="Пароль копии · от 10 символов" minlength="10" required autocomplete="off">
+ dialog(file?'Резервная копия':'Резервные копии',`<p>План, профиль семьи, история, запасы и рецепты будут зашифрованы в браузере. Сохраните пароль отдельно. Восстановить его нельзя.</p><input type="password" id="secret" placeholder="Пароль копии · от 10 символов" minlength="10" required autocomplete="off">
  <button class="primary" id="backup">${file?'Скачать копию':'Сохранить на сервере'}</button>
  <h3>Восстановить</h3>${file?'<small>Выбирайте только собственные файлы.</small><input type="file" id="import">':'<small>Хранятся пять последних версий. Общее хранилище для семьи. Для восстановления нужен пароль копии.</small>'+versions.map(v=>`<button class="choice" data-ver="${v.version}">№ ${v.version} · ${new Date(v.created).toLocaleString('ru')}</button>`).join('')}<p role="status" id="result"></p>`);
  const msg=$('#result'),pass=$('#secret'),save=$('#backup');
@@ -30,8 +30,8 @@ if(r.status===401)throw Error();
  const payload=file?await v.text():(await (await fetch('/api/sync?v='+v)).json()).payload;
  const next=await cryptCopy(pass.value,payload,true);
  if(!validCopy(next)||!Array.isArray(next.plan)||!next.plan.length||next.plan.length%3||next.catalogSize>builtInCount||!Array.isArray(next.custom))throw Error();
- if(!confirm('Заменить данные этого браузера данными из копии?'))return;
- localStorage.setItem('ration-before',JSON.stringify(state));localStorage.setItem('ration2',JSON.stringify(next));location.reload();return
+ if(!confirm('Заменить данные этого аккаунта на всех устройствах данными из копии?'))return;
+ await account.restore(next);return
  }
  const payload=await cryptCopy(pass.value,state);
  if(file){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([payload]));a.download='ration-'+localISO()+'.enc';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000);msg.textContent='Копия готова';return}

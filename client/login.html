@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Вход · Рацион</title><link rel="icon" href="/icon.svg"><link rel="stylesheet" href="/login.css"></head>
+<body><main>
+<section class="art"><div class="brand"><img src="/icon.svg" alt="">Рацион</div>
+<div class="plates" aria-hidden="true"><img src="/dish2.webp" alt=""><img src="/dish0.webp" alt=""><img src="/dish8.webp" alt=""></div>
+<div class="copy"><small>ПЛАН ПИТАНИЯ</small><h2>Неделя<br>со вкусом.</h2><p>Меню, запасы и список покупок<br>на всех ваших устройствах.</p></div></section>
+<section class="panel"><div class="brand"><img src="/icon.svg" alt="">Рацион</div>
+<form id="signin" method="post" action="/api/login">
+<h1>Вход в Рацион</h1><p>Введите данные своего аккаунта.</p>
+<label for="user">Логин</label>
+<div class="field"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 6 0 0 1 16 0v2"/></svg><input id="user" name="username" autocomplete="username" autocapitalize="off" placeholder="Ваш логин" required maxlength="24"></div>
+<label for="pass">Пароль</label>
+<div class="field"><svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 14v3"/></svg><input type="password" id="pass" autocomplete="current-password" name="password" placeholder="Ваш пароль" maxlength="256" required>
+<button type="button" aria-label="Показать пароль" id="eye"><svg viewBox="0 0 24 24"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
+<label class="keep"><input type="checkbox" id="remember">Запомнить меня на 30 дней</label>
+<button class="submit">Войти <svg viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
+<div role="alert"></div><details><summary>Как получить доступ?</summary>Попросите владельца семейного аккаунта создать для вас логин или сбросить пароль в разделе «Профиль».</details>
+</form></section></main>
+<script>
+const form=document.querySelector('form'), field=document.querySelector('#pass'), show=document.querySelector('#eye')
+show.onclick=()=>{field.type=field.type==='password'?'text':'password'; show.setAttribute('aria-label',field.type==='text'?'Скрыть пароль':'Показать пароль');show.classList.toggle('on')}
+form.onsubmit=async e=>{
+ e.preventDefault()
+ const button=form.querySelector('.submit'), error=form.querySelector('[role=alert]')
+ button.disabled=true;error.textContent=''
+ try{
+ const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:form.elements.username.value,password:field.value,remember:form.elements.remember.checked})})
+ if(r.ok){location.replace('/');return}
+ error.textContent=r.status===429?'Слишком много попыток. Повторите через 5 минут.':r.status===401?'Проверьте логин и пароль.':'Проверьте адрес сайта и настройки прокси.'
+ }catch{error.textContent='Не удалось подключиться к серверу.'}
+ button.disabled=false
+}
+if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{})
+</script></body></html>

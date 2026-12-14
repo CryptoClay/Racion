@@ -1,5 +1,5 @@
 from fastapi import FastAPI, Depends, HTTPException, Request
-from fastapi.security import HTTPBasic
+from src.accounts import install, auth, members
 from fastapi.responses import Response, FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -21,10 +21,7 @@ app=FastAPI(docs_url=None,redoc_url=None,openapi_url=None)
 with closing(sqlite3.connect("file:catalog/recipes.sqlite?mode=ro",uri=True)) as c:
     foods=set(r[0] for r in c.execute("SELECT DISTINCT product FROM ingredients"))
     count=c.execute("SELECT COUNT(*) FROM recipes").fetchone()[0]
-def auth(cred=Depends(HTTPBasic())):
-    if not secrets.compare_digest(users.get(cred.username,"").encode(),cred.password.encode()) or cred.username not in users:
-        raise HTTPException(401,headers={"WWW-Authenticate":'Basic realm="Ration"'})
-    return cred.username
+install(app,users)
 @app.middleware("http")
 async def protect(req:Request,next):
     if req.method=="POST":
@@ -39,7 +36,7 @@ async def protect(req:Request,next):
 @app.get("/health")
 def health():
     with tx() as q:q("SELECT 1")
-    return {"ok":True,"version":"2.0","recipes":count}
+    return {"ok":True,"version":"2.1","recipes":count}
 @app.get("/metrics")
 def metrics():
     with tx() as q:
@@ -49,7 +46,7 @@ def metrics():
 @app.get("/api/home")
 def home(user=Depends(auth)):
     with tx() as q:
-        return dict(**load(q),user=user,members=list(users),ai=bool(os.getenv("OLLAMA_URL")),db="PostgreSQL" if dsn else "SQLite",feeds=q("SELECT name,saved FROM feeds ORDER BY name").fetchall())
+        return dict(**load(q),user=user,members=members(q),ai=bool(os.getenv("OLLAMA_URL")),db="PostgreSQL" if dsn else "SQLite",feeds=q("SELECT name,saved FROM feeds ORDER BY name").fetchall())
 class Edit(BaseModel):
     action:str
     revision:int
@@ -73,7 +70,7 @@ def edit(e:Edit,user=Depends(auth)):
             if user in a:a.remove(user)
             else:a.append(user)
             if not a:d["votes"].pop(k)
-        elif e.action=="duty" and re.fullmatch(r"\d{4}-\d\d-\d\d",k) and (not v or v in users):
+        elif e.action=="duty" and re.fullmatch(r"\d{4}-\d\d-\d\d",k) and (not v or v in members(q)):
             if v:d["duties"][k]=v
             else:d["duties"].pop(k,None)
         elif e.action=="stock" and all(k in foods and 0<n<=10000000 for k,n in e.stock.items()):d["stock"]=e.stock

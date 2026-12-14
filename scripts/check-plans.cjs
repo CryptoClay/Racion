@@ -2,6 +2,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict');
 const stub={},document={querySelector:q=>stub},setInterval=()=>{};
 const old={plan:[28,29,30,...Array(18).fill(0)],likes:[28,29,30],custom:[{id:28,remote:'v3-1'},{id:29,name:'Личный',type:0,items:{Рис:80},time:20,breakfast:false},{id:30,remote:'v3-3'}]};
 const localStorage={getItem:k=>k==='ration2'?JSON.stringify(old):null};
+const account={initial:JSON.parse(localStorage.getItem('ration2'))};
 const code=['catalog','data','engine','extras','week','period','app','market'].map(f=>fs.readFileSync('client/'+f+'.js','utf8')).join('\n');
 eval(code+'\n('+test.toString()+')()');
 function test(){

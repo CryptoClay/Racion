@@ -5,3 +5,4 @@ python -m unittest discover -s tests -v
 node tests/check-offers.mjs
 node tests/check-v2.cjs
 node scripts/check-plans.cjs
+node tests/check-accounts.cjs

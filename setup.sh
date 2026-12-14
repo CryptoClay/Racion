@@ -9,5 +9,5 @@ fi
 docker compose config -q
 docker compose build api
 docker compose up -d --no-build --wait --wait-timeout 180
-echo 'Рацион запущен. Пользователь family. Пароль в .env (RATION_PASSWORD).'
+echo 'Рацион запущен. Пользователь family. Начальный пароль в .env (RATION_PASSWORD).'
 grep -E '^(BIND_IP|PORT)=' .env

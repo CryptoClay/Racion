@@ -111,8 +111,9 @@ function profile(){
  ${state.banned.map(id=>`<button class="rxLink rxDish" title="Вернуть в подбор" onclick="toggle('banned',${id})">${image(dishes[id])}<span>${dishes[id].name}</span>${icon('close')}</button>`).join('')||'<p class="rxText">Чтобы скрыть блюдо, откройте рецепт и выберите «Не предлагать».</p>'}</section>
  </div>
  <div class="rxStack">
- <section class="rxBox"><h3>Мои данные</h3><p class="rxText">Меню и запасы хранятся в этом браузере.</p>
- ${linkRow('cloud','Синхронизация','cloud()','Копии на вашем сервере','blue')}
+ ${typeof account==='undefined'?'':account.card()}
+ <section class="rxBox"><h3>Мои данные</h3><p class="rxText">Меню, покупки и запасы синхронизируются между устройствами вашего аккаунта.</p>
+ ${linkRow('cloud','Резервные копии','cloud()','Копии на вашем сервере','blue')}
  ${linkRow('download','Копия в файл','cloud(true)','Сохранение и восстановление','purple')}
  <a class="rxLink" href="/recipes.sqlite" download>${mark('book')}<span>База рецептов<small>${builtInCount} блюд · SQLite</small></span>${icon('download')}</a>
  </section>

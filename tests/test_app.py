@@ -11,12 +11,12 @@ from storage import refresh
 class TestApp(unittest.TestCase):
     def setUp(self):
         self.api=TestClient(app)
-        self.api.auth=("family",pwd)
+        self.assertEqual(self.api.post("/api/login",json=dict(name="family",password=pwd)).status_code,200)
     def test_auth(self):
         self.assertEqual(TestClient(app).get('/api/home').status_code,401)
         self.assertEqual(TestClient(app).get('/api/sync').status_code,401)
         self.assertEqual(self.api.get('/health').json()['recipes'],1148)
-        self.assertIn('Рацион 2.0',self.api.get('/').text)
+        self.assertIn('Рацион 2.1',self.api.get('/').text)
         self.assertIn(self.api.get('/api/ask').status_code,(404,405))
         self.assertEqual(self.api.post('/api/ask',json={'question':'test','menu':''}).status_code,503)
     def test_copies(self):
@@ -34,7 +34,7 @@ class TestApp(unittest.TestCase):
             d.update(r.json())
         rev=d['revision']
         edit('add',value='Крупа')
-        self.api.auth=('alex',pwd)
+        self.assertEqual(self.api.post('/api/login',json=dict(name='alex',password=pwd)).status_code,200)
         self.assertEqual(self.api.post('/api/home',json=dict(action='add',revision=rev,value='late')).status_code,409)
         self.assertEqual(self.api.post('/api/admin/refresh',json={}).status_code,403)
         k=d['items'][0]['id'];edit('toggle',key=k)
@@ -64,3 +64,39 @@ class TestApp(unittest.TestCase):
     def test_origin(self):
         self.assertEqual(self.api.post('/api/home',headers={'sec-fetch-site':'cross-site'},json={}).status_code,403)
 
+    def test_accounts(self):
+        anon=TestClient(app)
+        self.assertEqual(anon.get('/',follow_redirects=False).status_code,303)
+        for url in ['/api/me','/api/catalog','/recipes.sqlite','/index.html/','/app.js']:
+            self.assertEqual(anon.get(url).status_code,401)
+        self.assertEqual(anon.post('/api/login',json=dict(name='family',password='wrong')).status_code,401)
+        self.assertEqual(anon.post('/api/login',headers={'origin':'https://other.invalid'},json=dict(name='family',password=pwd)).status_code,403)
+        payload=dict(name='testuser',password=pwd,action='create')
+        self.assertEqual(self.api.post('/api/accounts',json=payload).status_code,200)
+        for c in [anon,second:=TestClient(app)]:
+            r=c.post('/api/login',json=payload)
+            self.assertIn('HttpOnly',r.headers['set-cookie'])
+            self.assertEqual(c.get('/api/accounts').status_code,403)
+        v={'revision':0,'data':{'plan':[1,2,3],'custom':[]}}
+        self.assertEqual(anon.post('/api/me',json=v).status_code,200)
+        self.assertEqual(second.post('/api/me',json=v).status_code,409)
+        self.assertEqual(second.get('/api/me').json()['data'],v['data'])
+        self.assertIsNone(self.api.get('/api/me').json()['data'])
+        self.assertEqual(self.api.post('/api/me',headers={'X-Ration-User':'testuser'},json=v).status_code,401)
+        self.assertEqual(anon.post('/api/password',json=dict(current=pwd,password=pwd+'abc')).status_code,200)
+        self.assertEqual(second.get('/api/me').status_code,401)
+        self.assertEqual(anon.post('/api/login',json=dict(name='testuser',password=pwd+'abc')).status_code,200)
+        self.assertEqual(self.api.post('/api/accounts',json=dict(name='testuser',action='disable')).status_code,200)
+        self.assertEqual(anon.get('/api/me').status_code,401)
+        self.assertEqual(self.api.post('/api/logout',json={}).status_code,200)
+        self.assertEqual(self.api.get('/api/me').status_code,401)
+    def test_domain_and_throttle(self):
+        domain=TestClient(app,base_url='https://racion.qqsky.ru')
+        headers={'Origin':'https://racion.qqsky.ru','Sec-Fetch-Site':'same-origin'}
+        r=domain.post('/api/login',json=dict(name='family',password=pwd,remember=True),headers=headers)
+        self.assertIn('Secure',r.headers['set-cookie'])
+        self.assertIn('Max-Age=2592000',r.headers['set-cookie'])
+        self.assertEqual(domain.get('/api/me').status_code,200)
+        for i in range(8):
+            self.assertEqual(domain.post('/api/login',json=dict(name='unknown',password='wrong')).status_code,401)
+        self.assertEqual(domain.post('/api/login',json=dict(name='unknown',password='wrong')).status_code,429)
