@@ -1,3 +1,4 @@
+import {buildCards} from "./food-cards.mjs";
 import {DatabaseSync} from 'node:sqlite';
 import {existsSync,writeFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
@@ -18,3 +19,4 @@ for(const photo of photos) assert.ok(Number.isInteger(photo) && existsSync(`clie
 db.close();
 writeFileSync('client/catalog.js','// Generated from catalog/recipes.sqlite by scripts/export-recipes.mjs\nconst dishes='+JSON.stringify(dishes)+';\n');
 console.log('Recipes:',dishes.length);
+buildCards(dishes);
