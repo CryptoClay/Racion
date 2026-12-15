@@ -125,3 +125,11 @@
 .acct h3{overflow-wrap:anywhere;min-width:0}
 #passwd label,#addAcct label{margin:14px 0;display:block}
 #passwd [role=alert],#addAcct [role=alert]{color:#ffae7e}
+.gearGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(158px,1fr));gap:8px;margin:17px 0}
+.rx .gearGrid label{display:flex;align-items:center;gap:8px;border:1px solid #87969744;border-radius:12px;padding:12px;font-size:14px;cursor:pointer}
+.gearGrid label:has(:checked){background:#52dcb414;border-color:#45bd9d70}
+.rx .gearGrid input{width:17px;height:17px;accent-color:#5ce2c0}
+.kitchenTools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:12px 0}
+.kitchenTools select{width:auto;min-width:145px;font-size:14px}
+.kitchenHint{font-size:13px;margin:8px 0;color:var(--muted);display:block}
+@media(max-width:500px){.gearGrid{grid-template-columns:1fr 1fr}.rx .gearGrid label{padding:10px 6px;font-size:12px;gap:5px}.kitchenTools select{width:100%}}

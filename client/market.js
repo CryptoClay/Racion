@@ -21,7 +21,7 @@ async function fetchRegular(city,force,id){
  if(city!=='omsk')return;
  let missed=0;
  const groups=await Promise.all([0,1,2,'veg'].map(async group=>{
- const key='omsk-v6-'+group;
+ const key='omsk-v8-'+group;
  let cached;
  try{cached=JSON.parse(localStorage.getItem(key))}catch{}
  if(!force&&cached?.at>Date.now()-21600000)return cached.products;
@@ -66,6 +66,7 @@ function shopping(){
  <button class="primary" onclick="bigShop()">${icon('cart')}В магазине</button>`
  return `<div class="rx">
  ${screenTitle('Список покупок',tools)}
+ ${Object.keys(state.sauces||{}).length?'<button class="tint" onclick="saucesPanel()">Домашние соусы · '+Object.keys(state.sauces).length+'</button>':''}
  <div class="rxTrio rxShops">${stores.map((t,j)=>`<button class="rxBox rxStore" aria-pressed="${i===j}" onclick="change({...state,store:${j}})"><span class="rxBrand"><i>${['5','М','Л'][j]}</i>${t}<span class="rxRadio">${i===j?icon('check'):''}</span></span><b>${rub(bill(state,needs(state),j).cost)}</b><small>Цены магазинов · ${coverage(items,j)} из ${n}</small></button>`).join('')}</div>
  <div class="rxBar"><div class="rxHint">${icon('bag')}${loading?'Обновляем цены…':state.city==='omsk'?(available().length+moreRows[i].length).toLocaleString('ru')+' позиций · '+stores[i]+(refreshMiss?' · часть данных недоступна':''):'Для города доступны только акции'}</div>
  <div class="rxActions">${state.city==='omsk'?`<button onclick="browse()">${icon('search')}Каталог цен</button>`:''}<button class="tint" onclick="compareStores()">${icon('chart')}Сравнить корзины</button><button onclick="basketTools()">${icon('sliders')}Ещё</button></div></div>

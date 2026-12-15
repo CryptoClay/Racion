@@ -1,4 +1,4 @@
-const ingredientStep=k=>k==='Яйца'?1:['Базилик','Зелень','Масло растительное','Сироп','Орехи'].includes(k)?10:['Пармезан','Фета','Ягоды','Овсянка','Гранола','Сметана'].includes(k)?50:100;
+const ingredientStep=k=>kitchenGoods[k]?.aisle==='Специи'?1:kitchenGoods[k]?.aisle==='Соусы и добавки'?5:['Чеснок','Укроп','Петрушка'].includes(k)?5:k==='Яйца'?1:['Базилик','Зелень','Масло растительное','Сироп','Орехи'].includes(k)?10:['Пармезан','Фета','Ягоды','Овсянка','Гранола','Сметана'].includes(k)?50:100;
 paths.minus='M5 12h14';
 function openStock(shop=-1,product=''){
  const manual=shop>=0;
@@ -56,7 +56,7 @@ function openStock(shop=-1,product=''){
  }
  if(has)n++;
  el.classList.toggle('hasStock',has);
- el.hidden=!norm(k).includes(q)||(mode===1&&!has&&input!==document.activeElement)||(mode===2&&!week[k]);
+ el.hidden=!findFood(k,q)||(mode===1&&!has&&input!==document.activeElement)||(mode===2&&!week[k]);
  if(manual)el.querySelector('button').disabled=!input.value;
  else el.querySelector('[data-dir="-1"]').disabled=!has;
  if(!el.hidden)visible++;

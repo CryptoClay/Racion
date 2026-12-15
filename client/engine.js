@@ -1,3 +1,56 @@
+// Ingredients from SQLite. Prices per kilogram and B/F/C per 100 g are estimates.
+for(const [k,v] of Object.entries(kitchenGoods)){
+ prices[k]=v.price;nutrients[k]=[v.p,v.f,v.c];if(v.pack)packs[k]=v.pack
+}
+const equipment={pan:'Сковорода',pot:'Кастрюля',air:'Аэрогриль',oven:'Духовка',multi:'Мультиварка',micro:'Микроволновка',grill:'Электрогриль',blend:'Блендер',waffle:'Вафельница',mill:'Кофемолка',cold:'Без нагрева'}
+const toolCache=new WeakMap()
+function toolsFor(d){
+ if(d.tools?.length)return d.tools
+ if(toolCache.has(d))return toolCache.get(d)
+ const text=(d.steps||[d.recipe||'']).join(' ').toLowerCase()
+ const found=[]
+ for(const [key,re] of Object.entries({
+  air:/аэрогрил/,pan:/сковород|обжар|подрумян|пассер|жарьте|пожар|прожар/,
+  pot:/кастрюл|сотейник|отварите|сварите|варите|вскипят|закипания|кипящей воде/,
+  multi:/мультивар/,micro:/микроволн|свч/,grill:/электрогрил/,
+  blend:/блендер|измельчител/,waffle:/вафельниц/,mill:/кофемол/
+ }))if(re.test(text))found.push(key)
+ if(/духовк|духовог|духовом/.test(text)||!/аэрогрил|вафельниц|микроволн/.test(text)&&/запек|запеч|выпекайте в форме/.test(text))found.push('oven')
+ if(!found.some(t=>['pot','pan','air','oven','grill','multi','waffle','micro'].includes(t))){
+ if(/тушите|обжар|прогрейте|разогрейте масло/.test(text))found.push('pan')
+ else found.push('cold')
+ }
+ toolCache.set(d,found);return found
+}
+const availableTool=(k,s)=>k==='cold'||(Array.isArray(s.gear)?s.gear.includes(k):k==='oven'?!s.noOven:!['air','multi','micro','grill'].includes(k))
+const fitsTools=(d,s)=>activeTools(d,s).every(k=>availableTool(k,s))
+const foodText=k=>[k,kitchenGoods[k]?.alias||'',kitchenGoods[k]?.aisle==='Сыры'||['Фета','Пармезан'].includes(k)?'сыр':''].join(' ').toLowerCase().replaceAll('ё','е')
+const findFood=(k,q)=>q.toLowerCase().trim().replaceAll('ё','е').split(/\s+/).every(w=>foodText(k).includes(w))
+function foodFamily(k){
+ if(/^(Курин|Копчёная курица)/.test(k))return 'Курица'
+ if(['Говяжий фарш','Тушёнка говяжья'].includes(k))return 'Говядина'
+ if(['Фарш из индейки','Ветчина из индейки'].includes(k))return 'Индейка'
+ if(/^(Свин|Тушёнка свиная)/.test(k))return 'Свинина'
+ if(/^(Тёртые томаты|Томатная паста|Томаты в|Солёные помидоры)/.test(k))return 'Помидоры'
+ if(/^(Маринованные|Солёные) огурцы/.test(k))return 'Огурцы'
+ if(k==='Квашеная капуста')return 'Капуста'
+ if(k==='Сушёный чеснок')return 'Чеснок'
+ return k
+}
+function excludesFood(d,k){
+ return k in d.items||Object.keys(d.items).some(p=>foodFamily(p)===k||p==='Фарш домашний'&&['Говядина','Свинина'].includes(k))
+}
+function stockMatch(d,s){
+ let full=0,all=0,missing=0
+ for(const [k,q] of Object.entries(d.items)){
+ const n=Math.ceil(q*portions(s)),home=Math.max(0,usable(k,s)-(s.reserve?.[k]||0))
+ if(home<n)missing++
+ if(kitchenGoods[k]?.aisle==='Специи'||k==='Масло растительное')continue
+ all+=n;full+=Math.min(n,home)
+ }
+ return {ratio:full/Math.max(1,all),missing}
+}
+
 // Порции и запасы считаются в граммах, миллилитрах или штуках.
 const keys=Object.keys(prices).sort(), unit=k=>k==='Яйца'?1:1000;
 const rate=(k,s,store=s.store)=>(s.rates[store][k]??offer(k,s,store)?.rate??prices[k])/unit(k);
@@ -22,7 +75,7 @@ function usable(k,s){
  return s.expiry?.[k]&&s.expiry[k]<localISO()?0:s.stock[k]||0
 }
 function needs(s){
- const list={};
+ const list=sauceNeeds(s);
  s.plan.forEach((id,i)=>{if(!s.skips?.includes(i)&&!s.made?.includes(i))add(list,dishes[id],portions(s))});
  for(const id of Object.values(s.extras||{}))if(dishes[id])add(list,dishes[id],portions(s));
  for(const [k,q] of Object.entries(s.reserve||{}))list[k]=(list[k]||0)+q;
@@ -46,7 +99,7 @@ function group(i,s){
  return Array.from({length:Math.min(n,(s.length||7)-Math.floor(start/3))},(_,j)=>start+3*j);
 }
 function pool(i,s){
- return dishes.filter(d=>!s.banned?.includes(d.id)&&(!s.noOven||!d.steps?.some(t=>/духовк|выпекайте/i.test(t)))&&d.breakfast===(i%3===0)&&d.time<=s.time&&d.type<=s.diet&&!s.avoid.some(k=>k in d.items)&&!s.house?.some(m=>m.avoid.some(k=>k in d.items)));
+ return dishes.filter(d=>!s.banned?.includes(d.id)&&fitsTools(d,s)&&d.breakfast===(i%3===0)&&d.time<=s.time&&d.type<=s.diet&&!s.avoid.some(k=>excludesFood(d,k))&&!s.house?.some(m=>m.avoid.some(k=>excludesFood(d,k))));
 }
 // Локальная двухслойная сеть ранжирования. Обучающие примеры строятся
 // из каталога, оценок пользователя и текущих запасов, без сетевых запросов.
@@ -56,7 +109,7 @@ function train(s){
  const samples=dishes.map(d=>{
   const food=Object.keys(d.items);
   const x=[1,...keys.map(k=>Number(k in d.items)),d.time/60,d.kcal/700,d.type/3];
-  const home=food.reduce((v,k)=>v+Math.min(1,usable(k,s)/d.items[k]),0)/food.length;
+  const home=s.useStock===false?0:food.reduce((v,k)=>v+Math.min(1,usable(k,s)/d.items[k]),0)/food.length;
   const overlap=food.filter(k=>fav.has(k)).length/food.length;
   const y=.1+.42*Number(liked.includes(d))+.2*overlap+.18*home+.1*(1-Math.min(1,d.time/s.time));
   return {x,y};
@@ -99,7 +152,7 @@ function solve(s){
 
  const blocks=Array.from({length:total},(_,i)=>group(i,s)).filter((g,i)=>g[0]===i);
  const pools=[pool(0,s).filter(d=>d.style!=="Десерты"),pool(1,s)];pools.push(pools[1]);
- if(pools.some(a=>!a.length))return {error:'Нет подходящих блюд для полного дня. Измените время, тип питания или исключения.'};
+ if(pools.some(a=>!a.length))return {error:'Нет подходящих блюд для полного дня. Проверьте технику в профиле, время и исключения.'};
  const fixed=new Map();
  function fits(d,i){
  const dt=atDay(s.start,Math.floor(i/3)),limit=[0,6].includes(dt.getDay())?s.weekendLimit:s.weekLimit;
@@ -113,7 +166,7 @@ function solve(s){
  blocks.sort((a,b)=>Number(fixed.has(b[0]))-Number(fixed.has(a[0])));
  const scores=s.ai?train(s):dishes.map(()=>0),base=dishes.map(staple);
  const options=pools.map(pool=>new Set(pool.map(d=>base[d.id])).size);
- const protein=dishes.map(d=>['Курица','Говядина','Индейка','Треска','Лосось','Яйца'].find(k=>d.items[k]&&(k!=='Яйца'||d.items[k]>=2)));
+ const protein=dishes.map(d=>['Курица','Говядина','Индейка','Треска','Лосось','Яйца'].find(k=>Object.keys(d.items).some(p=>foodFamily(p)===k)&&(k!=='Яйца'||d.items[k]>=2)));
  const filling=dishes.map(d=>d.name.toLowerCase().split(/ с | со /).slice(1).join(' '));
  const data=dishes.map(d=>Object.entries(d.items)),liked=new Set(s.likes),old=new Set(s.plan);
  const rates={},sizes={};
@@ -130,8 +183,8 @@ function solve(s){
  if(same.length>=s.maxBase)return true;
  }
  if(s.variety===false)return false;
- for(let j=Math.max(0,i-18);j<Math.min(total,i+g.length*3+18);j++){
- const id=plan[j];if(Math.abs(j-i)>=21||id==null||g.includes(j))continue;
+ for(let j=Math.max(0,i-slot-18);j<Math.min(total,i-slot+21);j++){
+ const id=plan[j];if(id==null||g.includes(j))continue;
  if(id===d.id)return true;
  if(filling[d.id]&&filling[id]===filling[d.id]&&(j%3===slot||g.some(p=>Math.floor(p/3)===Math.floor(j/3))))return true;
  if(protein[d.id]&&protein[id]===protein[d.id]){
@@ -145,16 +198,17 @@ function solve(s){
  return false
  }
  let best=null,low=Infinity,proposal;
+ const useful=new Set(dishes.filter(d=>d.id>=1148||s.useStock!==false&&stockMatch(d,s).ratio>.35).map(d=>d.id))
  function sample(pool){
  if(pool.length<=110)return pool;
  const offset=Math.floor(Math.random()*pool.length);
  const stride=Math.floor(pool.length/95);
  const result=Array.from({length:95},(_,i)=>pool[(offset+i*stride)%pool.length]);
- for(const d of pool)if(liked.has(d.id)||s.scores?.[d.id]>=4)result.push(d);
+ for(const d of pool)if(liked.has(d.id)||s.scores?.[d.id]>=4||useful.has(d.id))result.push(d);
  return result
  }
  for(let trial=0;trial<(total>42?10:18);trial++){
- const plan=[],used=new Map(),freq=new Map(),list={},slots=[new Map(),new Map(),new Map()];
+ const plan=[],used=new Map(),freq=new Map(),list=sauceNeeds(s),slots=[new Map(),new Map(),new Map()];
  const pressure=(s.eco?1.8:.2)+Math.max(0,1-balance)*3+Math.pow(trial/(total>42?9:17),5)*85;
  let value=0;
  for(const g of blocks){
@@ -163,9 +217,16 @@ function solve(s){
  for(const d of fixed.has(i)?[fixed.get(i)]:sample(pools[slot])){
  if(!fixed.has(i)&&(!fits(d,i)||conflicts(plan,g,d)))continue;
  const key=base[d.id],same=slots[slot].get(key)||0;
- let cost=0;
- for(const [k,q] of data[d.id]){const v=list[k]||0;cost+=delta(k,v+q*n)-delta(k,v)}
- const appeal=(s.votes?.[d.id]||0)+priority[d.id]+scores[d.id]*4+(liked.has(d.id)?1:0)+Math.random()*2.5-(used.get(d.id)||0)*3*balance-(old.has(d.id)?.8:0)-(freq.get(key)||0)*.65*balance-same*2.7*balance;
+ let cost=0,fromHome=0,weight=0
+ for(const [k,q] of data[d.id]){
+ const v=list[k]||0;cost+=delta(k,v+q*n)-delta(k,v)
+ if(s.useStock!==false&&s.stock[k]&&kitchenGoods[k]?.aisle!=='Специи'&&k!=='Масло растительное'){
+ const left=usable(k,s)-v-(s.reserve?.[k]||0)
+ fromHome+=Math.min(q*n,Math.max(0,left))
+ }
+ weight+=q*n
+ }
+ const appeal=fromHome/Math.max(1,weight)*6+(s.votes?.[d.id]||0)+priority[d.id]+scores[d.id]*4+(liked.has(d.id)?1:0)+Math.random()*2.5-(used.get(d.id)||0)*3*balance-(old.has(d.id)?.8:0)-(freq.get(key)||0)*.65*balance-same*2.7*balance;
  const deviation=s.cal&&s.target?g.reduce((acc,j)=>{
  const offset=j-j%3;let energy=d.kcal,remaining=0;
  for(let p=offset;p<offset+3;p++)if(p!==j){if(plan[p]!=null)energy+=dishes[plan[p]].kcal;else remaining++}
@@ -207,4 +268,40 @@ function solve(s){
  }
  }
  return best||{proposal,low,error:'Не удалось уложиться в бюджет. Самый дешёвый найденный вариант — '+rub(low)+'. Измените ограничения или проверьте запасы.'}
+}
+// Alternative methods are explicit, not temperature conversions.
+const otherMethods={
+ 1151:{grill:['Разрежьте грудку на пласты толщиной до 2 см и обсушите.','Смешайте масло, соль, паприку и чеснок, смажьте филе.','Разогрейте контактный электрогриль на режиме для птицы. Разложите филе без нахлёста.','Закройте гриль, начните проверку через 6 минут. Продолжайте готовить до 74 °C внутри самого толстого куска.']},
+ 1155:{multi:['Нашинкуйте капусту и лук. Включите режим «Жарка» без крышки.','Обжарьте говяжий фарш с луком 7–9 минут, разбивая комочки.','Перемешайте с пастой, солью и кориандром. Добавьте капусту и воду по инструкции прибора.','Выберите «Тушение» без давления на 20 минут. При необходимости продолжайте до мягкости капусты и температуры фарша не ниже 71 °C.']},
+ 1165:{multi:['Промойте гречку и переложите в чашу.','Добавьте воду по меткам для крупы и включите программу «Гречка» или «Крупы».','Пока идёт программа, слейте маринад с грибов, измельчите лук и укроп.','После сигнала разрыхлите гречку, добавьте грибы, масло, лук и укроп.']},
+ 1170:{grill:['Обсушите нарезанные огурцы и нарежьте гауду.','Соберите сэндвич из хлеба, сыра, ветчины и огурцов.','Смажьте хлеб снаружи сливочным маслом, разогрейте электрогриль.','Готовьте на режиме для сэндвичей примерно 3–5 минут до расплавления сыра.'],micro:['Нарежьте огурцы и обсушите их.','Смажьте хлеб маслом и выложите ветчину, огурцы и гауду.','Положите открытые бутерброды на тарелку для СВЧ без металлического декора.','Прогревайте при 600 Вт отрезками по 20 секунд, пока не расплавится сыр. Корочка при таком способе не образуется.']}
+}
+function methodOptions(d){
+ const primary=toolsFor(d)
+ return [primary,...Object.keys(otherMethods[d.id]||{}).map(k=>[k])]
+}
+function activeTools(d,s){
+ const opts=methodOptions(d)
+ return opts.find(t=>t[0]===s.methods?.[d.id]&&t.every(k=>availableTool(k,s)))||opts.find(t=>t.every(k=>availableTool(k,s)))||opts[0]
+}
+function cookingSteps(d){
+ return otherMethods[d.id]?.[activeTools(d,state)[0]]||d.steps||[d.recipe]
+}
+function variants(d,i){
+ if(!otherMethods[d.id])return ''
+ const active=activeTools(d,state)[0]
+ return `<div class="kitchenTools">${methodOptions(d).map(([k])=>`<button class="${active===k?'tint':'plain'}" ${!availableTool(k,state)?'disabled':''} onclick="state.methods={...state.methods,[${d.id}]:'${k}'};render();details(${d.id},${i})">${equipment[k]}</button>`).join('')}</div><small>Включить прибор можно в профиле. Время ориентировочное и зависит от режима.</small>`
+}
+
+// Соусы добавляются в общие покупки отдельно от приёмов пищи.
+function sauceItems(d,grams){
+ return Object.fromEntries(Object.entries(d.items).map(([k,q])=>[k,Math.max(1,Math.round(q*grams/d.grams))]))
+}
+function sauceNeeds(s){
+ const total={}
+ for(const d of sauceBook){
+  const grams=s.sauces?.[d.id]
+  if(Number.isInteger(grams)&&grams>0&&grams<=2000)add(total,{items:sauceItems(d,grams)},1)
+ }
+ return total
 }

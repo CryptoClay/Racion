@@ -13,6 +13,7 @@ function newRecipe(seed=null){
  <div class="mealPick"><button aria-pressed="false">${icon('cup')}Завтрак</button><button aria-pressed="true">${icon('sun')}Обед или ужин</button></div>
  <div class="timePick"><label for="minutesRecipe">${icon('time')}Время готовки</label><div class="counter"><button aria-label="Уменьшить время">${icon('minus')}</button><div><input id="minutesRecipe" type="number" inputmode="numeric" value="25" min="1" max="600" required><span>мин</span></div><button aria-label="Увеличить время">${icon('plus')}</button></div></div>
  <label>Тип питания<select><option>По ингредиентам</option><option>Растительное</option><option>С яйцами или молочным</option><option>С рыбой</option><option>С мясом</option></select></label>
+ <label>Техника<select id="ownTool"><option value="">Определить по шагам</option>${Object.entries(equipment).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></label>
  <label class="flex saveLike"><input type="checkbox" checked>Добавить в избранное ${icon('heart')}</label></div>
  <div class="rPane mix"><div><label class="foodSearch">${icon('search')}<input type="search" placeholder="Найти продукт" aria-label="Найти продукт"></label><div class="mixTools"><small>На одну порцию</small><button aria-pressed="false">Выбрано · 0</button></div></div>
  <div class="stockGroups">${Object.entries(foodCategories()).map(([title,items])=>`<section><h3>${title}</h3>${items.map(line).join('')}</section>`).join('')}<p hidden></p></div></div>
@@ -55,7 +56,7 @@ function newRecipe(seed=null){
  for(const {el,k,input} of rows){
  const q=+input.value;
  if(q>0&&input.validity.valid)items[k]=q;
- el.hidden=!norm(k).includes(norm(search.value))||(only&&!items[k]&&input!==document.activeElement);
+ el.hidden=!findFood(k,search.value)||(only&&!items[k]&&input!==document.activeElement);
  el.classList.toggle('hasStock',!!items[k]);
  el.querySelector('button').disabled=!(q>0);
  if(!el.hidden)count++
@@ -105,15 +106,15 @@ function newRecipe(seed=null){
  if(!validate(0)||!validate(1))return;
  const steps=many('textarea').map(t=>t.value.trim()).filter(Boolean).map(escapeText);
  if(!steps.length)return fail(2,'Опишите приготовление блюда.',$r('textarea'));
- const type=Math.max(kind.selectedIndex-1,...Object.keys(items).map(k=>['Курица','Говядина','Индейка'].includes(k)?3:['Лосось','Треска'].includes(k)?2:['Яйца','Молоко','Сливки','Пармезан','Творог','Сметана','Йогурт','Фета'].includes(k)?1:0));
+ const type=Math.max(kind.selectedIndex-1,...Object.keys(items).map(k=>kitchenGoods[k]?kitchenGoods[k].diet:['Курица','Говядина','Индейка'].includes(k)?3:['Лосось','Треска'].includes(k)?2:['Яйца','Молоко','Сливки','Пармезан','Творог','Сметана','Йогурт','Фета'].includes(k)?1:0));
  if(kind.selectedIndex&&kind.selectedIndex-1<type)return fail(0,'Состав не подходит для выбранного типа питания. Выберите «По ингредиентам».',kind);
- const d={id:dishes.length,name:escapeText(title.value.trim()),recipe:steps.join(' '),steps,time:+mins.value,type,breakfast,items};
+ const d={tools:$r("#ownTool").value?[$r("#ownTool").value]:undefined,id:dishes.length,name:escapeText(title.value.trim()),recipe:steps.join(' '),steps,time:+mins.value,type,breakfast,items};
  dishes.push(d);state.custom.push(d);if($r('.saveLike input').checked)state.likes.push(d.id);
- category=2;query='';maxMinutes=0;eligibleOnly=false;box.close();go(2)
+ category=2;query=methodFilter='';maxMinutes=0;eligibleOnly=false;box.close();go(2)
  };
  $r('.mini').onclick=()=>box.close();box.onclose=()=>box.remove();
  if(seed){
- title.value=seed.name;mins.value=seed.time;
+ if(seed.breakfast)meal[0].click();title.value=seed.name;mins.value=seed.time;
  for(const {k,input} of rows)input.value=seed.items[k]||'';
  seed.steps.slice(0,30).forEach((t,i)=>{if(i)addStep(false);many('textarea')[i].value=t.slice(0,2000)})
  }

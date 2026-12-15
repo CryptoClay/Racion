@@ -41,7 +41,7 @@ function openPicker(){
  for(const b of section.querySelectorAll('button')){
  const name=b.dataset.food,on=selected.has(name);
  b.setAttribute('aria-pressed',on);
- b.hidden=(only&&!on)||!norm(name).includes(q);
+ b.hidden=(only&&!on)||!findFood(name,q);
  if(!b.hidden)visible++;
  }
  section.hidden=!visible;
@@ -72,7 +72,7 @@ function openPicker(){
 
 function foodCategories(){
  const categories={
- 'Овощи и зелень':[], 'Фрукты и ягоды':[], 'Молочное и яйца':[], 'Мясо и рыба':[], 'Бакалея и хлеб':[], 'Консервы':[]
+ 'Овощи и зелень':[], 'Фрукты и ягоды':[], 'Молочное и яйца':[], 'Мясо и рыба':[], 'Бакалея и хлеб':[], 'Консервы':[], 'Мясо и птица':[], 'Рыба и морепродукты':[], 'Сыры':[], 'Соленья и заготовки':[], 'Соусы и добавки':[], 'Специи':[],'Колбасы и деликатесы':[]
  };
  keys.forEach(k=>{
  const g=aisle(k);

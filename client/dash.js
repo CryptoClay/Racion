@@ -13,10 +13,10 @@ function enhance(){
  })
 }
 function dishInfo(d,i){
- const text=(d.steps||[d.recipe]).join(' '),tools=[[/сковород|обжар/i,'сковорода'],[/вафельниц/i,"вафельница"],[/кофемол/i,"кофемолка"],[/блендер|измельчител/i,'блендер'],[/духовк|выпека/i,'духовка'],[/кастрюл|отвар/i,'кастрюля']].filter(([r])=>r.test(text)).map(x=>x[1]);
+ const tools=activeTools(d,state).map(k=>equipment[k]);
  const pairs=[['Рис','Гречка'],['Курица','Индейка'],['Треска','Лосось'],['Йогурт','Сметана']];
  const alt=pairs.flatMap(a=>a.map((k,j)=>k in d.items&&!state.avoid.includes(a[1-j])&&!state.house.some(m=>m.avoid.includes(a[1-j]))?k+' → '+a[1-j]:'')).filter(Boolean);
- return `<small>${d.time<=15?'Просто':d.time<=35?'Средне':'Потребуется время'} · ${tools.join(', ')||'кухонный инвентарь'} · ${state.people} чел.</small>
+ return `${variants(d,i)}<small>${d.time<=15?'Просто':d.time<=35?'Средне':'Потребуется время'} · ${tools.join(', ')||'кухонный инвентарь'} · ${state.people} чел.</small>
  ${alt.length?`<small>Идеи замены без пересчёта · ${alt.join(', ')}</small>`:''}
  <div class="utility stars">${[1,2,3,4,5].map(v=>`<button aria-label="Оценка ${v}" class="${state.scores[d.id]>=v?'lit':''}" onclick="state.scores[${d.id}]=${v};render();details(${d.id},${i})">★</button>`).join('')}<button onclick="toggle('banned',${d.id});details(${d.id},${i})">${state.banned.includes(d.id)?'Вернуть в подбор':'Не предлагать'}</button></div>
  ${i>=0?`<button class="tint" onclick="slotOptions(${i})">${state.made.includes(i)?'Приготовлено ✓':'Списать продукты, пропустить или перенести'}</button>`:''}`
@@ -102,8 +102,9 @@ function profile(){
  ${state.house.map((m,i)=>`<button class="rxLink" onclick="member(${i})"><span class="rxAvatar">${escapeText(m.name.slice(0,1).toUpperCase())}</span><span>${escapeText(m.name)} · ×${m.servings||1}<small>${m.goal} · Исключить — ${m.avoid.join(', ')||'нет'}</small></span>${icon('right')}</button>`).join('')||`<div class="rxEmpty">${mark('family','purple')}<div><b>Для кого готовим?</b><p>Добавьте участников, чтобы учитывать их порции, любимые продукты и исключения.</p></div></div>`}
  <details class="rxInfo"><summary>Как учитываются порции и исключения?</summary>Учитываем размер порции каждого, когда число участников совпадает с количеством человек в меню. В других случаях на каждого приходится одна стандартная порция. КБЖУ указаны на стандартную порцию. При подборе исключаем продукты всех участников. При аллергии дополнительно проверяйте состав.</details>
  </section>
+ ${gearPanel()}
  <section class="rxBox"><div class="rxLine"><h3>Подбор блюд</h3><button class="rxMore" onclick="settings()">${icon('tune')}Настройки меню</button></div>
- <label class="rxPref"><span>Готовлю без духовки<small>Исключать рецепты с запеканием в духовке</small></span><input class="rxSwitch" type="checkbox" ${state.noOven?'checked':''} onchange="state.noOven=this.checked;render()"></label>
+
  <label class="rxPref"><span>История меню<small>Реже предлагать недавние блюда</small></span>${sel('lookback',[[0,'Не учитывать'],[7,'7 дней'],[14,'14 дней'],[30,'30 дней']])}</label>
  <label class="rxPref"><span>Повторы одной основы<small>За 7 дней для каждого приёма пищи</small></span>${sel('maxBase',[[0,'Автоматически'],[1,'1 раз'],[2,'2 раза'],[3,'3 раза']])}</label>
  </section>
@@ -136,4 +137,10 @@ function member(i=state.house.length){
  <div class="utility"><button class="primary">Сохранить</button>${state.house[i]?`<button type="button" onclick="state.house.splice(${i},1);modal.close();render()">Удалить</button>`:''}</div></form>`);
  const f=$('#member');f.elements.nickname.value=m.name;
  f.onsubmit=e=>{e.preventDefault();const a=Object.fromEntries(new FormData(f)),pick=n=>keys.filter((k,j)=>+a['k'+j]===n);state.house[i]={...a,name:a.nickname,avoid:pick(2),prefer:pick(1)};modal.close();render()}
+}
+function gearPanel(){
+ return `<section class="rxBox"><div class="rxLine"><h3>Моя кухня</h3>${icon('chef')}</div>
+ <p class="rxText">Отметьте, чем пользуетесь. Новый план учтёт все нужные для блюда приборы.</p>
+ <div class="gearGrid">${Object.entries(equipment).filter(([k])=>k!=='cold').map(([k,label])=>`<label><input type="checkbox" value="${k}" ${availableTool(k,state)?'checked':''} onchange="state.gear=Array.from(this.closest('.gearGrid').querySelectorAll('input:checked'),x=>x.value);state.noOven=!state.gear.includes('oven');render()">${label}</label>`).join('')}</div>
+ <label class="rxPref"><span>Сначала продукты из дома<small>Выше приоритет блюд, для которых уже есть основные ингредиенты.</small></span><input class="rxSwitch" type="checkbox" ${state.useStock!==false?'checked':''} onchange="state.useStock=this.checked;render()"></label></section>`
 }

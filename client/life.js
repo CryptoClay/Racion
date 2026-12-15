@@ -84,7 +84,7 @@ function receipt(){
 }
 function fridge(){
  const items=Object.keys(state.stock).sort((a,b)=>(state.expiry[a]||'z').localeCompare(state.expiry[b]||'z'));
- return `<div class="utility"><button onclick="category=5;go(2)">Готовить из запасов</button><button onclick="reservePanel()">Минимум и вскрытие</button><button onclick="photoStock()">По фото</button><button onclick="scanCode()">Штрихкод</button><button onclick="personalFood()">Свои продукты · ${state.other?.length||0}</button></div>
+ return `<div class="utility"><button class="tint" onclick="nearMeals()">Что подходит из запасов?</button><button onclick="category=5;query=methodFilter='';eligibleOnly=true;maxMinutes=0;go(2)">Всё есть дома</button><button onclick="reservePanel()">Минимум и вскрытие</button><button onclick="photoStock()">По фото</button><button onclick="scanCode()">Штрихкод</button><button onclick="personalFood()">Свои продукты · ${state.other?.length||0}</button></div>
  ${items.length?`<section class="panel"><div class="row"><h3>Сроки и хранение</h3><b>≈ ${rub(items.reduce((v,k)=>v+usable(k,state)*rate(k,state),0))}</b></div><div class="storage">${items.map(k=>`<button onclick="storageItem(${keys.indexOf(k)})"><span>${k} · ${amount(k,state.stock[k])}<small>${state.zones[k]||'Место не выбрано'}</small></span><small class="${state.expiry[k]&&state.expiry[k]<=localISO(atDay(localISO(),3))?'warn':''}">${state.expiry[k]?(state.expiry[k]<localISO()?'Истёк срок':'До '+date(atDay(state.expiry[k],0))):'Указать срок'}</small></button>`).join('')}</div></section>`:''}`
 }
 function storageItem(j){
@@ -95,7 +95,7 @@ function storageItem(j){
 }
 function personalFood(){
  state.other??=[];
- dialog('Свои продукты',`<small>Дополнительный список для кухни. Эти позиции не участвуют в расчёте меню.</small><form id="other"><input placeholder="Название" required maxlength="45"><input placeholder="Количество с единицей" required maxlength="25"><input type="date"><button class="primary">Добавить</button></form>${state.other.map(([k,v,t],i)=>`<div class="row item">${escapeText(k)} · ${escapeText(v)} ${t}<button onclick="state.other.splice(${i},1);render();personalFood()">Убрать</button></div>`).join('')}`)
+ dialog('Свои продукты',`<small>Это заметки. Нажмите «В запасы», чтобы связать продукт со справочником и учитывать его в меню.</small><form id="other"><input placeholder="Название" required maxlength="45"><input placeholder="Количество с единицей" required maxlength="25"><input type="date"><button class="primary">Добавить</button></form>${state.other.map(([k,v,t],i)=>`<div class="row item">${escapeText(k)} · ${escapeText(v)} ${t}<button class="tint" onclick="linkPantry(${i})">В запасы</button><button onclick="state.other.splice(${i},1);render();personalFood()">Убрать</button></div>`).join('')}`)
  $('#other').onsubmit=e=>{e.preventDefault();state.other.push(Array.from(e.target.querySelectorAll('input'),x=>x.value));render();personalFood()}
 }
 function scanCode(){
@@ -104,4 +104,20 @@ function scanCode(){
  code.oninput=()=>{if(state.codes?.[code.value])k.value=state.codes[code.value]};
  photo.onchange=async()=>{try{code.value=(await new BarcodeDetector().detect(await createImageBitmap(photo.files[0])))[0].rawValue;code.oninput()}catch{toast('Введите код вручную')}};
  f.onsubmit=e=>{e.preventDefault();if(state.stock[k.value]&&!usable(k.value,state))return toast("Сначала спишите просроченный остаток");state.codes={...state.codes,[code.value]:k.value};modal.close();change({...state,stock:{...state.stock,[k.value]:(state.stock[k.value]||0)+Number(q.value)}})}
+}
+function linkPantry(i){
+ const [title,value,expiry]=state.other[i]
+ const match=keys.find(k=>findFood(k,title))
+ const parts=value.trim().replace(',','.').match(/^(\d+(?:\.\d+)?)\s*(кг|г|гр|л|мл|шт\.?)?$/i)
+ const qty=parts?Math.round(+parts[1]*(/^(кг|л)$/i.test(parts[2])?1000:1)):''
+ dialog('В запасы',`<p>${escapeText(title)} · ${escapeText(value)}</p><form id="linkfood"><label>Продукт<select required><option value="">Выберите продукт</option>${keys.map(k=>`<option value="${k}" ${k===match?'selected':''}>${k}, ${unitName(k)}</option>`).join('')}</select></label><label>Сколько добавить в указанных единицах<input type="number" min="1" max="999999" step="1" required value="${qty}"></label><p class="sub">Сложим с текущим остатком и сохраним ближайший срок годности. Запись исчезнет из заметок.</p><button class="primary">Перенести</button></form>`)
+ $('#linkfood').onsubmit=e=>{
+   e.preventDefault();const [select,input]=e.target.elements,k=select.value
+   remember();const stock={...state.stock,[k]:(state.stock[k]||0)+Number(input.value)}
+   if(expiry&&(!state.expiry[k]||expiry<state.expiry[k]))state.expiry[k]=expiry
+   state.other.splice(i,1);modal.close();change({...state,stock});toast('Продукт в запасах',true)
+ }
+}
+function nearMeals(){
+ category=7;query='';eligibleOnly=true;maxMinutes=0;methodFilter='';go(2)
 }

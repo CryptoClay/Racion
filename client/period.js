@@ -12,7 +12,7 @@ function periodControls(){
  <small>«До зарплаты» учитывает целые упаковки и запасы. Введите число дней и общий бюджет. Быстрый режим ограничит готовку 25 минутами.</small>
  <label>Экономия ↔ Разнообразие<input type="range" min="0" max="100" name="balance" value="${state.balance}"></label>`
 }
-const periodKeys=['made','plan','start','length','batch','people','locked','skips','extras','budget','mode','target'];
+const periodKeys=['made','plan','start','length','batch','people','locked','skips','extras','sauces','budget','mode','target'];
 function snapshot(s){
  const obj={...Object.fromEntries(periodKeys.map(k=>[k,s[k]])),cost:bill(s).cost,saved:Date.now()};
  return structuredClone(obj)

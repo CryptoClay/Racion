@@ -55,10 +55,10 @@ function validCopy(s){
  return true
  };
  const {chosenGoods,picks,house,other,...rest}=s;
- if(!inspect(rest)||s.catalogSize!==builtInCount||!Array.isArray(house)||!house.every(({name,...m})=>typeof name==='string'&&inspect({...m,nickname:''})&&Array.isArray(m.avoid)&&Array.isArray(m.prefer)))return false;
+ if(!inspect(rest)||![1148,builtInCount].includes(s.catalogSize)||!Array.isArray(house)||!house.every(({name,...m})=>typeof name==='string'&&inspect({...m,nickname:''})&&Array.isArray(m.avoid)&&Array.isArray(m.prefer)))return false;
  if(other&&!other.every(([k,q,date])=>typeof k==='string'&&typeof q==='string'&&inspect(date)))return false;
  if(chosenGoods&&!Object.values(chosenGoods).every(({name,...v})=>typeof name==='string'&&Number.isFinite(v.rate)&&Number.isFinite(v.size)&&inspect(v)))return false;
- const id=n=>int(n)&&n>=0&&n<builtInCount+s.custom.length;
+ const id=n=>int(n)&&n>=0&&n<s.catalogSize+s.custom.length;
  const plan=h=>Array.isArray(h.plan)&&h.plan.length===h.length*3&&h.length>=1&&h.length<=30&&h.plan.every(id)&&Object.values(h.extras).every(id)&&/^\d{4}-\d\d-\d\d$/.test(h.start)&&h.batch.length===3&&h.batch.every(n=>[1,2,3].includes(n))&&[h.skips,h.made,h.locked].every(a=>Array.isArray(a)&&a.every(int));
  return plan(s)&&s.history.every(plan)&&s.likes.every(id)&&s.banned.every(id)&&s.custom.every(d=>typeof d.name==='string'&&Object.keys(d.items).every(k=>keys.includes(k)))&&Object.keys(s.stock).every(k=>keys.includes(k))&&s.rates.length===3&&[0,1,2].includes(s.store)&&Array.isArray(s.events)&&Array.isArray(s.checked)
 }

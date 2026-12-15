@@ -39,7 +39,7 @@ function overview(){
  }).join('')}</div>`;
 }
 function instructions(d,n){
- const steps=d.steps||[d.recipe];
- return `<h3 class="how">Приготовление</h3><ol>${steps.map(t=>`<li>${t.replace(/\{(\d+)\}/g,(_,v)=>v*n)}</li>`).join('')}</ol><small>Количество продуктов указано на все порции. Вода, соль и специи по вкусу в стоимость не входят.</small>`;
+ const steps=cookingSteps(d);
+ return `<h3 class="how">Приготовление</h3><ol>${steps.map(t=>`<li>${t.replace(/\{(\d+)\}/g,(_,v)=>v*n)}</li>`).join('')}</ol><small>Количество продуктов указано на все порции. Соль и специи учтены в покупках, если указаны в составе. Добавки по вкусу и вода считаются отдельно.</small>`;
 }
 setInterval(()=>{if(!document.hidden&&!modal.open&&!loading)refreshFeed()},3600000);

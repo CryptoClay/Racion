@@ -45,6 +45,14 @@ for(const [idx,d] of state.custom.entries()){
  }
 }
 const translateId=id=>translated.get(id)??id;
+if(legacyCount!==builtInCount){
+ for(const obj of [state,...(state.history||[])]){
+ if(obj!==state&&obj.plan)obj.plan=obj.plan.map(translateId)
+ if(obj.extras)obj.extras=Object.fromEntries(Object.entries(obj.extras).map(([k,v])=>[k,translateId(v)]))
+ }
+ if(state.banned)state.banned=state.banned.map(translateId)
+ for(const key of ['notes','weight','scores'])if(state[key])state[key]=Object.fromEntries(Object.entries(state[key]).map(([k,v])=>[translateId(+k),v]))
+}
 state.custom=personal;state.catalogSize=builtInCount;dishes.push(...personal);
 if(Array.isArray(state.plan))state.plan=state.plan.map(translateId);
 state.likes=state.likes.map(translateId).filter(id=>dishes[id]);
@@ -140,7 +148,7 @@ function card(id,i){
  ${page?`<strong class="tag">${icon(d.breakfast?'cup':'sun')}${d.breakfast?'Завтрак':'Обед или ужин'}</strong>`:`<strong class="tag">${icon(['cup','sun','moon'][i])}${meals[i]}</strong>`}
  <button aria-pressed="${liked}" aria-label="Избранное" class="heart ${liked?'liked':''}" onclick="toggle('likes',${id})">${icon('heart')}</button>
  <div class="content"><button class="name" onclick="details(${id},${j})">${d.name}</button>${g.length>1?`<small class="batch">${ready?'Приготовлено в '+short(g[0]):'Готовим порций · '+g.length*state.people} · ${g.map(short).join(' / ')}</small>`:''}${meta(d,ready)}
- <div class="row bottom"><b>${rub(d.cost*portions(state))}<small>на ${state.people} чел.</small></b>${page?`<button class="tint" onclick="details(${id},${j})">Рецепт</button>`:`<button class="tint" onclick="swap(${day*3+i})">${icon('swap')}Заменить</button>`}</div></div></article>`;
+ ${page===2?`<small class="kitchenHint">${methodOptions(d).flat().map(k=>equipment[k]).join(' · ')}${category===7?' · Не хватает позиций — '+stockMatch(d,state).missing:''}</small>`:''}<div class="row bottom"><b>${rub(d.cost*portions(state))}<small>на ${state.people} чел.</small></b>${page?`<button class="tint" onclick="details(${id},${j})">Рецепт</button>`:`<button class="tint" onclick="swap(${day*3+i})">${icon('swap')}Заменить</button>`}</div></div></article>`;
 }
 function render(){
  if(todayApp){todayApp.unmount();todayApp=null}

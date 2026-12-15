@@ -15,8 +15,8 @@ class TestApp(unittest.TestCase):
     def test_auth(self):
         self.assertEqual(TestClient(app).get('/api/home').status_code,401)
         self.assertEqual(TestClient(app).get('/api/sync').status_code,401)
-        self.assertEqual(self.api.get('/health').json()['recipes'],1148)
-        self.assertIn('Рацион 2.1',self.api.get('/').text)
+        self.assertEqual(self.api.get('/health').json()['recipes'],1235)
+        self.assertIn('Рацион 2.2',self.api.get('/').text)
         self.assertIn(self.api.get('/api/ask').status_code,(404,405))
         self.assertEqual(self.api.post('/api/ask',json={'question':'test','menu':''}).status_code,503)
     def test_copies(self):

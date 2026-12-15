@@ -19,7 +19,7 @@ if any(len(p)<14 or not p.isascii() for p in users.values()):raise ValueError("U
 init()
 app=FastAPI(docs_url=None,redoc_url=None,openapi_url=None)
 with closing(sqlite3.connect("file:catalog/recipes.sqlite?mode=ro",uri=True)) as c:
-    foods=set(r[0] for r in c.execute("SELECT DISTINCT product FROM ingredients"))
+    foods=set(r[0] for r in c.execute("SELECT product FROM ingredients UNION SELECT name FROM groceries"))
     count=c.execute("SELECT COUNT(*) FROM recipes").fetchone()[0]
 install(app,users)
 @app.middleware("http")
@@ -36,7 +36,7 @@ async def protect(req:Request,next):
 @app.get("/health")
 def health():
     with tx() as q:q("SELECT 1")
-    return {"ok":True,"version":"2.1","recipes":count}
+    return {"ok":True,"version":"2.2","recipes":count}
 @app.get("/metrics")
 def metrics():
     with tx() as q:

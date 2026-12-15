@@ -1,8 +1,9 @@
+import {grocery} from './groceries.mjs';
 import {clean} from "./service.mjs"
 // Public, city-level catalogue. Cache extracted offers rather than pages.
 const domain='https://omsk.shopoclick.ru',chains=['pyaterochka','magnit','lenta'];
 const additional={"chay-chernyy":"Чёрный чай","sous":"Соусы","kofe-rastvorimyy":"Растворимый кофе","chay-zelenyy":"Зелёный чай","chay-travyanoy":"Травяной чай","produkty-bystrogo-prigotovleniya":"Продукты БП","kofe-v-zernah":"Кофе в зёрнах","rybnye-konservy":"Рыбные консервы","ketchup-tomatnaya-pasta":"Кетчуп, томатная паста","kofe-molotyy":"Молотый кофе","myasnye-konservy":"Мясные консервы","maslo-olivkovoe-i-prochie":"Масло оливковое и прочие","mayonez":"Майонез","gorchica-hren-adzhika":"Горчица, хрен, аджика","chips":"Чипсы","ogurtsy-marinovannye":"Огурцы маринованные и солёные","kakao":"Какао","kofe-v-kapsulah":"Кофе в капсулах","sahar":"Сахар","sol":"Соль","kislomolochka":"Кисломолочные продукты","slivochnoe-maslo":"Сливочное масло","tvorozhki":"Творожки и десерты","molochnye-kokteyli":"Молочные коктейли","sgushchennoe-moloko":"Сгущённое молоко","konfety":"Конфеты","marmelad-zefir-pastila":"Мармелад, зефир, пастила","shokolad":"Шоколад","shokoladnyy-batonchik":"Шоколадный батончик","torty":"Торты","varene-dzhem-konfityur":"Варенье, джем, конфитюр","pirozhnoe":"Пирожное","halva-i-vostochnye-sladosti":"Халва и восточные сладости","med":"Мед","kolbasy":"Колбаса","delikatesy-i-vetchina":"Деликатесы и ветчина","sosiski-i-sardelki":"Сосиски и сардельки","pelmeni-i-manty":"Пельмени и манты","pashtety-i-holodcy":"Паштеты и холодцы","gazirovka":"Газировка","nektary":"Нектары","voda-pitevaya":"Вода питьевая","soki":"Соки","voda-mineralnaya":"Вода минеральная","energetiki":"Энергетики","rastitelnye-napitki":"Растительные напитки","morozhenoe":"Мороженое","blinchiki":"Блинчики","moreprodukty":"Морепродукты","zakuski":"Закуски из рыбы","ikra":"Икра","krabovye-palochki":"Крабовые палочки","farsh-i-polufabrikaty":"Фарш и полуфабрикаты","subprodukty":"Субпродукты"};
-const sections={kukuruza:'Кукуруза',
+const sections={...Object.fromEntries(['kolbasy','sosiski-i-sardelki','moreprodukty','sous','myasnye-konservy','delikatesy-i-vetchina','ogurtsy-marinovannye','ketchup-tomatnaya-pasta','sol','slivochnoe-maslo','rybnye-konservy','mayonez','gorchica-hren-adzhika'].map(x=>[x,additional[x]])),kukuruza:'Кукуруза',
  moloko:'Молоко',yayca:'Яйца',krupy:'Крупы',ptica:'Птица',smetana:'Сметана',tvorog:'Творог',slivki:'Сливки','maslo-podsolnechnoe':'Масло растительное',makarony:'Макароны',
  'hlopya-myusli-kashi':'Хлопья',hleb:'Хлеб','muka-smesi-dlya-vypechki':'Мука','olivki-i-masliny':'Оливки и маслины',bobovye:'Бобовые',fasol:'Фасоль',goroshek:'Горошек',syr:'Сыр',yogurt:'Йогурт','sirop-i-topping':'Сироп','zamorozka-ovoshchi-griby':'Овощи замороженные','zamorozka-yagody':'Ягоды',ryba:'Рыба',myaso:'Мясо'
 };
@@ -18,6 +19,9 @@ const detect={
  makarony:{Спагетти:/спагетти/i}
 };
 function identify(cat,name,link){
+ const precise=grocery(name)
+ if(precise)return precise
+ if(Object.hasOwn(additional,cat)||/бедр|крылыш|голен|фарш/i.test(name))return ''
  const s=(name+' '+link.split('/').pop()).toLowerCase();
  if(/смесь|соус|десерт|топпинг|перепел|сырок|детск|начинк|маринад|колбас|копч|сол[её]н|рассол|сгущ|котлет|фарш|крем|блинн|сухое|кокосов|шоколад|лапша|гречневая мука|рисовая мука|мороженое|добавк|пюре/.test(name.toLowerCase()))return '';
  if(cat==='moloko'&&!/^молоко /i.test(name))return '';
