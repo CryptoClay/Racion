@@ -22,6 +22,8 @@ with closing(sqlite3.connect("file:catalog/recipes.sqlite?mode=ro",uri=True)) as
     foods=set(r[0] for r in c.execute("SELECT product FROM ingredients UNION SELECT name FROM groceries"))
     count=c.execute("SELECT COUNT(*) FROM recipes").fetchone()[0]
 install(app,users)
+from src import studio
+studio.routes(app,foods,count)
 @app.middleware("http")
 async def protect(req:Request,next):
     if req.method=="POST":
@@ -36,7 +38,7 @@ async def protect(req:Request,next):
 @app.get("/health")
 def health():
     with tx() as q:q("SELECT 1")
-    return {"ok":True,"version":"2.2","recipes":count}
+    return {"ok":True,"version":"3.0","recipes":count}
 @app.get("/metrics")
 def metrics():
     with tx() as q:
@@ -73,7 +75,10 @@ def edit(e:Edit,user=Depends(auth)):
         elif e.action=="duty" and re.fullmatch(r"\d{4}-\d\d-\d\d",k) and (not v or v in members(q)):
             if v:d["duties"][k]=v
             else:d["duties"].pop(k,None)
-        elif e.action=="stock" and all(k in foods and 0<n<=10000000 for k,n in e.stock.items()):d["stock"]=e.stock
+        elif e.action=="stock":
+            allowed=foods|set(studio.catalog(q)["goods"])
+            if not all(k in allowed and 0<n<=10000000 for k,n in e.stock.items()):raise HTTPException(400)
+            d["stock"]=e.stock
         else:raise HTTPException(400)
         return change(q,d,user)
 class Backup(BaseModel):
@@ -114,7 +119,7 @@ class Prompt(BaseModel):
 def ask(p:Prompt,user=Depends(auth)):
     base=os.getenv("OLLAMA_URL")
     if not base:raise HTTPException(503)
-    data={"model":os.getenv("OLLAMA_MODEL","qwen2.5:3b"),"stream":False,"options":{"num_predict":500},"messages":[{"role":"system","content":"Ты помощник по меню. Отвечай кратко на русском, учитывай только переданные блюда и ограничения. Изменять данные нельзя."},{"role":"user","content":p.question+"\n"+p.menu}]}
+    data={"model":studio.model(),"stream":False,"options":{"num_predict":500},"messages":[{"role":"system","content":"Ты помощник по меню. Отвечай кратко на русском, учитывай только переданные блюда и ограничения. Изменять данные нельзя."},{"role":"user","content":p.question+"\n"+p.menu}]}
     try:
         req=urllib.request.Request(base.rstrip("/")+"/api/chat",json.dumps(data).encode(),{"Content-Type":"application/json"})
         with urllib.request.urlopen(req,timeout=100) as r:return {"text":json.load(r)["message"]["content"]}

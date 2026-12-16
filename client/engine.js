@@ -27,6 +27,7 @@ const fitsTools=(d,s)=>activeTools(d,s).every(k=>availableTool(k,s))
 const foodText=k=>[k,kitchenGoods[k]?.alias||'',kitchenGoods[k]?.aisle==='Сыры'||['Фета','Пармезан'].includes(k)?'сыр':''].join(' ').toLowerCase().replaceAll('ё','е')
 const findFood=(k,q)=>q.toLowerCase().trim().replaceAll('ё','е').split(/\s+/).every(w=>foodText(k).includes(w))
 function foodFamily(k){
+ if(kitchenGoods[k]?.base)return kitchenGoods[k].base; if(/^(Кефир|Молоко|Творог|Сметана|Сливки|Ряженка|Йогурт) [0-9]/.test(k))return k.split(" ")[0]; if(k.includes(" · "))return k.split(" · ")[0];
  if(/^(Курин|Копчёная курица)/.test(k))return 'Курица'
  if(['Говяжий фарш','Тушёнка говяжья'].includes(k))return 'Говядина'
  if(['Фарш из индейки','Ветчина из индейки'].includes(k))return 'Индейка'
@@ -38,8 +39,9 @@ function foodFamily(k){
  return k
 }
 function excludesFood(d,k){
- return k in d.items||Object.keys(d.items).some(p=>foodFamily(p)===k||p==='Фарш домашний'&&['Говядина','Свинина'].includes(k))
+ return k in d.items||Object.keys(d.items).some(p=>Object.hasOwn(kitchenGoods[p]?.ingredients||{},k)||foodFamily(p)===k||p==='Фарш домашний'&&['Говядина','Свинина'].includes(k))
 }
+const collections3={'Выпечка и вафли':/вафл|печень[ея]|пирог|маффин|запеканк|лепёшк/i,'Напитки':/смузи|коктейл/i,'Десерты':/десерт|пудинг|крем с маскарпоне/i,'Закуски':/бутерброд|тост|сэндвич|хот-дог|ролл/i,'Итальянские мотивы':/пицц|паста|спагетти|фузилли|пенне|песто/i,'Азиатские мотивы':/соба|терияки|фунчоз|удон|вок|карри/i,'Домашняя кухня':/борщ|сырник|греч|тефтел|котлет|оливье|винегрет/i,'Мексиканские мотивы':/кесадиль|чили с|тортиль/i}
 function stockMatch(d,s){
  let full=0,all=0,missing=0
  for(const [k,q] of Object.entries(d.items)){
@@ -60,7 +62,7 @@ function calculate(d,s){
   cost+=q*rate(k,s);
   nutrients[k].forEach((v,j)=>macros[j]+=v*q/(k==='Яйца'?1:100));
  }
- d.kcal=Math.round(macros[0]*4+macros[1]*9+macros[2]*4);
+ d.kcal=Math.round(Object.entries(d.items).reduce((a,[k,q])=>a+q*energy(k)/(k==="Яйца"?1:100),0));
  d.macros=macros;d.cost=cost;
 }
 function portions(s){
@@ -72,6 +74,7 @@ function add(list,d,n){
  return list;
 }
 function usable(k,s){
+ if(s.lots?.[k]?.length)return s.lots[k].reduce((n,b)=>n+(!b.date||b.date>=localISO()?b.q:0),0);
  return s.expiry?.[k]&&s.expiry[k]<localISO()?0:s.stock[k]||0
 }
 function needs(s){
@@ -99,31 +102,31 @@ function group(i,s){
  return Array.from({length:Math.min(n,(s.length||7)-Math.floor(start/3))},(_,j)=>start+3*j);
 }
 function pool(i,s){
- return dishes.filter(d=>!s.banned?.includes(d.id)&&fitsTools(d,s)&&d.breakfast===(i%3===0)&&d.time<=s.time&&d.type<=s.diet&&!s.avoid.some(k=>excludesFood(d,k))&&!s.house?.some(m=>m.avoid.some(k=>excludesFood(d,k))));
+ return dishes.filter(d=>!s.banned?.includes(d.id)&&fitsTools(d,s)&&d.breakfast===(i%3===0)&&d.time<=s.time&&d.type<=s.diet&&Object.keys(d.items).every(k=>(kitchenGoods[k]?.diet||0)<=s.diet)&&!s.avoid.some(k=>excludesFood(d,k))&&!s.house?.some(m=>m.avoid.some(k=>excludesFood(d,k))));
 }
 // Локальная двухслойная сеть ранжирования. Обучающие примеры строятся
 // из каталога, оценок пользователя и текущих запасов, без сетевых запросов.
 function train(s){
  const liked=s.likes.map(id=>dishes[id]);
  const fav=new Set(liked.flatMap(d=>Object.keys(d.items)));
- const samples=dishes.map(d=>{
+ const cols=new Map(keys.map((k,j)=>[k,j+4]));const samples=dishes.map(d=>{
   const food=Object.keys(d.items);
-  const x=[1,...keys.map(k=>Number(k in d.items)),d.time/60,d.kcal/700,d.type/3];
+  const x=[[0,1],[1,d.time/60],[2,d.kcal/700],[3,d.type/3],...food.map(k=>[cols.get(k),1])];
   const home=s.useStock===false?0:food.reduce((v,k)=>v+Math.min(1,usable(k,s)/d.items[k]),0)/food.length;
   const overlap=food.filter(k=>fav.has(k)).length/food.length;
   const y=.1+.42*Number(liked.includes(d))+.2*overlap+.18*home+.1*(1-Math.min(1,d.time/s.time));
   return {x,y};
  });
  const init=()=>Math.random()*.4-.2;
- const W=Array.from({length:12},()=>samples[0].x.map(init)),V=W.map(init);
- const dot=(a,b)=>a.reduce((t,v,i)=>t+v*b[i],0);
+ const W=Array.from({length:12},()=>Array.from({length:keys.length+4},init)),V=W.map(init);
+ const dot=(a,b)=>b.reduce((t,[i,v])=>t+v*a[i],0);
  function predict({x,y},learn){
-  const h=W.map(w=>Math.tanh(dot(w,x))),p=1/(1+Math.exp(-dot(h,V)));
+  const h=W.map(w=>Math.tanh(dot(w,x))),p=1/(1+Math.exp(-h.reduce((t,v,i)=>t+v*V[i],0)));
   if(learn){
    const delta=.08*(y-p);
    h.forEach((v,i)=>{
     const g=delta*V[i]*(1-v*v);
-    x.forEach((a,j)=>W[i][j]+=g*a);
+    x.forEach(([j,a])=>W[i][j]+=g*a);
     V[i]+=delta*v;
    });
   }
@@ -198,13 +201,13 @@ function solve(s){
  return false
  }
  let best=null,low=Infinity,proposal;
- const useful=new Set(dishes.filter(d=>d.id>=1148||s.useStock!==false&&stockMatch(d,s).ratio>.35).map(d=>d.id))
+ const useful=new Set(dishes.filter(d=>d.id>=1148&&d.id<1235||s.useStock!==false&&stockMatch(d,s).ratio>.65).map(d=>d.id))
  function sample(pool){
  if(pool.length<=110)return pool;
  const offset=Math.floor(Math.random()*pool.length);
  const stride=Math.floor(pool.length/95);
  const result=Array.from({length:95},(_,i)=>pool[(offset+i*stride)%pool.length]);
- for(const d of pool)if(liked.has(d.id)||s.scores?.[d.id]>=4||useful.has(d.id))result.push(d);
+ for(const d of pool)if(liked.has(d.id)||s.scores?.[d.id]>=4||useful.has(d.id)&&result.length<245)result.push(d);
  return result
  }
  for(let trial=0;trial<(total>42?10:18);trial++){
@@ -304,4 +307,48 @@ function sauceNeeds(s){
   if(Number.isInteger(grams)&&grams>0&&grams<=2000)add(total,{items:sauceItems(d,grams)},1)
  }
  return total
+}
+
+function energy(k){
+ const [p,f,c]=nutrients[k]
+ return kitchenGoods[k]?.kcal??(4*p+9*f+4*c)
+}
+function safeFood(k){return typeof k==='string'&&/^[а-яёa-z0-9][а-яёa-z0-9 .,%()«»·+–-]{0,79}$/iu.test(k)&&!(k in Object.prototype)}
+function registerFood(k,v){
+ if(!safeFood(k)||!v||![v.p,v.f,v.c,v.kcal,v.price,v.pack].every(x=>Number.isFinite(x)&&x>=0)||!safeFood(v.aisle))return false
+ if(!keys.includes(k)){keys.push(k);keys.sort((a,b)=>a.localeCompare(b,'ru'))}
+ kitchenGoods[k]=v;prices[k]=v.price;nutrients[k]=[v.p,v.f,v.c];packs[k]=v.pack
+ return true
+}
+function moveLot(s,k,delta,waste=false,date='',zone='Холодильник'){
+ s.lots??={}
+ const a=s.lots[k]??=[]
+ if(delta>0)a.push({q:delta,date,zone})
+ a.sort((x,y)=>(x.date||'z').localeCompare(y.date||'z'))
+ for(const b of a){
+  if(delta>=0)break
+  if(!waste&&b.date&&b.date<localISO())continue
+  const n=Math.min(-delta,b.q);b.q-=n;delta+=n
+ }
+ s.lots[k]=a.filter(b=>b.q>0)
+}
+function reconcileLots(s){
+ for(const [k,a] of Object.entries(s.lots||{})){
+  const q=s.stock[k]||0
+  if(!q){delete s.lots[k];delete s.expiry[k];continue}
+  const diff=q-a.reduce((v,b)=>v+b.q,0)
+  moveLot(s,k,diff,true)
+  const rows=s.lots[k]
+  s.expiry[k]=rows[0]?.date||''
+  s.zones[k]=[...new Set(rows.map(b=>b.zone))].join(' · ')
+ }
+}
+function substitute(d,old,k){
+ const items={...d.items};items[k]=items[old];delete items[old]
+ const type=Math.max(d.type,kitchenGoods[k]?.diet||0)
+ const steps=(d.steps||[d.recipe]).map(t=>t.replace(new RegExp(old.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'gi'),()=>k))
+ if(['Рис','Рис басмати','Рис жасмин','Рис длиннозёрный','Макароны','Пенне','Рожки','Фузилли'].includes(old))steps.unshift('Для нового сорта используйте время варки и объём воды с упаковки.')
+ if(['Гауда','Моцарелла','Чеддер','Голландский сыр','Эдам','Маасдам','Российский сыр'].includes(old))steps.unshift('Натрите сыр и добавляйте понемногу, проверяя плавление. Посолите после добавления сыра.')
+ steps.unshift('Замена «'+old+'» → «'+k+'». Во всех шагах используйте новый продукт. Проверьте соль и время по упаковке.')
+ return {name:d.name.slice(0,42)+' · '+k,time:d.time,items,steps,breakfast:d.breakfast,type,tools:toolsFor(d)}
 }

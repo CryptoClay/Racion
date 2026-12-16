@@ -3,7 +3,7 @@ const escapeText=t=>t.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll(
 const unitName=k=>k==='Яйца'?'шт.':['Молоко','Сливки'].includes(k)?'мл':'г';
 const storeOptions=()=>stores.map((t,i)=>`<option value="${i}" ${state.store===i?'selected':''}>${t}</option>`).join('');
 function change(next){
- const a=bill(state).buy,b=bill(next).buy;
+ reconcileLots(next);const a=bill(state).buy,b=bill(next).buy;
  next.checked=state.checked.filter(k=>b[k]&&a[k]===b[k]);
  state=next;render();
 }

@@ -40,17 +40,17 @@ function lockButton(i,inDialog=false){
  return `<button title="${label} при пересборке недели" aria-label="${label}" aria-pressed="${pinned}" class="mini ${pinned?'on':''}" onclick="pin(${i});${inDialog?'details(state.plan['+i+'],'+i+')':''}">${icon(pinned?'lock':'unlock')}</button>`;
 }
 function recipeTools(id,i,n){
- return `<div class="row cooktools"><button class="primary" onclick="completed={};cook(${id},${i},${n},0)">${icon('chef')}Готовить</button>${i<0?'':lockButton(i,true)+`<button class="mini" aria-label="Заменить" title="Заменить" onclick="swap(${i})">${icon('swap')}</button>`}
+ return `<div class="utility"><button onclick="subPanel(${id},${i})">Замены</button><button onclick="queueDish(${id},${i},${n})">Готовить параллельно</button></div><div class="row cooktools"><button class="primary" onclick="completed={};cook(${id},${i},${n},0)">${icon('chef')}Готовить</button>${i<0?'':lockButton(i,true)+`<button class="mini" aria-label="Заменить" title="Заменить" onclick="swap(${i})">${icon('swap')}</button>`}
  ${i<0?`<button onclick="chooseSlot(${id})">В план</button><button onclick="modal.close();newRecipe(dishes[${id}])">Мой вариант</button>`:''}<button class="mini ${state.likes.includes(id)?'liked':''}" aria-label="Избранное" onclick="toggle('likes',${id});details(${id},${i})">${icon('heart')}</button></div>`;
 }
 function cook(id,i,n,j){
- holdScreen();
+ holdScreen();trackCook(id,i,n,j);
  const d=dishes[id],steps=cookingSteps(d),last=j===steps.length-1;
  const back=`details(${id},${i})`,at=k=>`cook(${id},${i},${n},${k})`;
  dialog(d.name,`<div class="cooking">${image(d)}<div class="row"><small>Шаг ${j+1} из ${steps.length}</small><small>Порций · ${n}</small></div>
  <div class="bar"><i style="width:${100*(j+1)/steps.length}%"></i></div>
  <p>${steps[j].replace(/\{(\d+)\}/g,(_,v)=>v*n)}</p>
- ${timerTools()}<details><summary>Ингредиенты</summary>${Object.entries(d.items).map(([k,q])=>`<label class="flex"><input type="checkbox" ${completed[k]?'checked':''} onchange="completed['${k}']=this.checked">${k} · ${amount(k,Math.ceil(q*portions(state))*Math.round(n/portions(state)))}</label>`).join('')}</details>
+ ${handsFree(id,i,n,j)} ${timerTools()}<details><summary>Ингредиенты</summary>${Object.entries(d.items).map(([k,q])=>`<label class="flex"><input type="checkbox" ${completed[k]?'checked':''} onchange="completed['${k}']=this.checked">${k} · ${amount(k,Math.ceil(q*portions(state))*Math.round(n/portions(state)))}</label>`).join('')}</details>
  <div class="row cooktools"><button onclick="${j?at(j-1):back}">${j?'Назад':'Рецепт'}</button>
  <button class="primary" onclick="${last?(i>=0?'finishMeal('+i+')':'modal.close()'):at(j+1)}">${last?'Готово':'Далее'}</button></div></div>`);
 }
@@ -64,12 +64,13 @@ function chooseSlot(id){
  }).join('');
  dialog('Добавить в план',`<p>${d.name}</p>`+(matches?(options||'Блюдо уже есть во всех подходящих днях.'):'Блюдо не подходит по времени, типу питания или списку исключений.'));
 }
+let cuisine3=""
 let methodFilter=''
 function catalog(){
- const list=dishes.filter(d=>[true,state.likes.includes(d.id),!d.remote,d.breakfast,!d.breakfast,Object.entries(d.items).every(([k,q])=>state.stock[k]>=Math.ceil(portions(state)*q)+(state.reserve[k]||0)&&(!state.expiry[k]||state.expiry[k]>=localISO())),['Десерты','Перекусы'].includes(d.style),category===7&&stockMatch(d,state).ratio>0][category]);
+ const list=dishes.filter(d=>[true,state.likes.includes(d.id),!d.remote,d.breakfast,!d.breakfast,Object.entries(d.items).every(([k,q])=>usable(k,state)>=Math.ceil(portions(state)*q)+(state.reserve?.[k]||0)),['Десерты','Перекусы'].includes(d.style),category===7&&stockMatch(d,state).ratio>0][category]);
  return `<div class="title row"><h1>Рецепты <span class="sub" id="matches"></span></h1><button class="primary" onclick="newRecipe()">${icon('plus')}Свой рецепт</button></div>
  <div class="utility"><button class="tint" onclick="saucesPanel()">Домашние соусы</button><button onclick="importRecipe()">Импорт рецепта</button><button onclick="quickChef()">Что приготовить?</button><button onclick="assistantPanel()">Помощник</button></div><div class="searchbar"><label>${icon('search')}<input type="search" id="find" placeholder="Блюдо или ингредиент" aria-label="Поиск по рецептам" oninput="query=this.value;filterCards()"></label><select aria-label="Время приготовления" onchange="maxMinutes=+this.value;filterCards()">${[0,10,20,30,45].map(v=>`<option value="${v}" ${v===maxMinutes?'selected':''}>${v?'До '+v+' мин':'Любое время'}</option>`).join('')}</select><label class="flex"><input type="checkbox" ${eligibleOnly?'checked':''} onchange="eligibleOnly=this.checked;filterCards()">По настройкам</label></div>
- <div class="kitchenTools"><select aria-label="Как готовить" onchange="methodFilter=this.value;filterCards()"><option value="">Любая техника</option>${Object.entries(equipment).map(([v,n])=>`<option value="${v}" ${methodFilter===v?'selected':''}>${n}</option>`).join('')}</select><button class="plain" onclick="go(5)">Моя кухня</button></div>
+ <div class="kitchenTools"><select aria-label="Разделы" onchange="cuisine3=this.value;filterCards()"><option value="">Все разделы</option>${Object.keys(collections3).map(k=>`<option ${k===cuisine3?'selected':''}>${k}</option>`).join('')}</select><select aria-label="Как готовить" onchange="methodFilter=this.value;filterCards()"><option value="">Любая техника</option>${Object.entries(equipment).map(([v,n])=>`<option value="${v}" ${methodFilter===v?'selected':''}>${n}</option>`).join('')}</select><button class="plain" onclick="go(5)">Моя кухня</button></div>
  <div class="flex filters">${['Все','Избранное','Мои','Завтраки','Обеды и ужины','Всё есть дома','Перекусы и десерты','Есть часть продуктов'].map((t,i)=>`<button class="${category===i?'tint':''}" onclick="category=${i};render()">${t}</button>`).join('')}</div>
  <div class="grid" id="results"></div><button hidden id="showMore" class="tint" onclick="cardLimit+=24;filterCards()">Показать ещё</button>
  <p id="none" hidden>${category===2&&!list.length?'Здесь будут ваши рецепты. Добавьте первое блюдо с помощью кнопки «Свой рецепт».':'Подходящих рецептов нет. Попробуйте другую категорию или уберите фильтры.'}</p>`;
@@ -79,11 +80,12 @@ function filterCards(){
  const clean=v=>v.toLowerCase().replaceAll('ё','е');
  const allowed=new Set([...pool(0,state),...pool(1,state)]);
  const needle=clean(query).trim().split(/\s+/);
- const token=[query,category,maxMinutes,eligibleOnly,methodFilter].join('|');
+ const token=[query,cuisine3,category,maxMinutes,eligibleOnly,methodFilter].join('|');
  if(previousSearch!==token)cardLimit=24;
  previousSearch=token;
  const matches=dishes.filter(d=>{
- if(![true,state.likes.includes(d.id),!d.remote,d.breakfast,!d.breakfast,Object.entries(d.items).every(([k,q])=>state.stock[k]>=Math.ceil(portions(state)*q)+(state.reserve[k]||0)&&(!state.expiry[k]||state.expiry[k]>=localISO())),['Десерты','Перекусы'].includes(d.style),category===7&&stockMatch(d,state).ratio>0][category])return false;
+ if(![true,state.likes.includes(d.id),!d.remote,d.breakfast,!d.breakfast,Object.entries(d.items).every(([k,q])=>usable(k,state)>=Math.ceil(portions(state)*q)+(state.reserve?.[k]||0)),['Десерты','Перекусы'].includes(d.style),category===7&&stockMatch(d,state).ratio>0][category])return false;
+ if(cuisine3&&!collections3[cuisine3].test(d.name+" "+(d.style||"")))return false;
  if(methodFilter&&!methodOptions(d).flat().includes(methodFilter))return false;
  if((maxMinutes&&d.time>maxMinutes)||(eligibleOnly&&!allowed.has(d)))return false;
  const hay=clean([d.name,d.style||'',...Object.keys(d.items).map(foodText),...methodOptions(d).flat().map(k=>equipment[k])].join(' '));
@@ -161,7 +163,7 @@ function statBlock(k,t,v){return `<div class="stat">${icon(k)}<div><small>${t}</
 
 function saucesPanel(){
  dialog('Домашние соусы',`<p class="rxText">Выберите соус и нужный вес. Состав добавится к покупкам на этот период. Приёмы пищи останутся без изменений.</p>
- ${sauceBook.map(d=>`<button class="choice" onclick="sauceView(${d.id})"><div>${d.name}<small>${d.minutes} мин · ${equipment[d.tool]} · ${d.grams} г</small></div>${state.sauces?.[d.id]?'<b>✓ '+Number(state.sauces[d.id])+' г</b>':icon('right')}</button>`).join('')}`)
+ <input type="search" placeholder="Поиск соуса или маринада" oninput="for(const b of modal.querySelectorAll('button.choice'))b.hidden=!b.textContent.toLowerCase().includes(this.value.toLowerCase())">${sauceBook.map(d=>`<button class="choice" onclick="sauceView(${d.id})"><div>${d.name}<small>${d.minutes} мин · ${equipment[d.tool]} · ${d.grams} г</small></div>${state.sauces?.[d.id]?'<b>✓ '+Number(state.sauces[d.id])+' г</b>':icon('right')}</button>`).join('')}`)
 }
 function sauceView(id){
  const d=sauceBook[id],saved=state.sauces?.[id]
@@ -176,7 +178,7 @@ function sauceView(id){
  <p class="rxText">Учитываем ингредиенты в общей корзине. КБЖУ соуса указаны отдельно от дневного плана.</p>
  <div class="utility"><button class="primary">${saved?'Изменить количество':'Добавить в покупки'}</button>
  ${saved?'<button type="button" id="dropSauce">Убрать из покупок</button>':''}</div></form>`)
- const f=$('#sauceForm'),input=f.querySelector('input')
+ const f=$("#sauceForm"),input=f.querySelector("input");f.insertAdjacentHTML("beforeend",`<button type="button" class="tint" id="makeMix">Приготовить и оприходовать</button>`);$("#makeMix").onclick=()=>{if(input.reportValidity())makePrep(d.name,sauceItems(d,+input.value),+input.value,id)}
  const next=q=>{
   const sauces={...state.sauces}
   if(q)sauces[id]=q;else delete sauces[id]

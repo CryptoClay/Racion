@@ -2,7 +2,7 @@ let shared=null, lastHome=0
 Object.assign(paths,{dashboard:'M3 3h7v7H3zM14 3h7v10h-7zM3 14h7v7H3zM14 17h7v4h-7z',family:'M14 21v-2a6 6 0 0 0-12 0v2M12 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M16 4q6 3 0 7m1 3q5 1 5 7'})
 tabs.push('Главная','Семья')
 Object.assign(state,{monthLimit:25000,reserve:{},opened:{},notes:{},hiddenWidgets:[],weight:{},weekLimit:0,weekendLimit:0,...structuredClone(state)})
-$('#logo').innerHTML+= '<span id="vTag">2.2</span>'
+$('#logo').innerHTML+= '<span id="vTag">3.0</span>'
 $('#logo').onclick=()=>go(6)
 function toolsPanel(){
  dialog('Главная страница',`<p class="sub">Отметьте виджеты для главного экрана</p>${[['cal','Питание'],['cash','Бюджет месяца'],['stock','Запасы']].map(([k,v])=>`<label class="line2"><input type="checkbox" ${state.hiddenWidgets.includes(k)?'':'checked'} onchange="toggle('hiddenWidgets','${k}')">${v}</label>`).join('')}<button class="primary" onclick="modal.close();go(6)">На главную</button>`)
@@ -96,7 +96,7 @@ async function pullFamily(force=false){
  const r=await fetch('/api/home',{cache:'no-store'});if(!r.ok)throw Error()
  const doc=await r.json();if(!force&&shared?.revision===doc.revision)return
  if(shared&&doc.revision<shared.revision)return
- if(shared&&shared.revision!==doc.revision&&shared.user!==doc.changedBy)toast('Список обновил '+doc.changedBy)
+ if(shared&&shared.revision!==doc.revision&&shared.user!==doc.changedBy&&doc.items.some(x=>x.done&&!shared.items.find(y=>y.id===x.id)?.done))notifyLocal("Покупка отмечена",doc.changedBy);else if(shared&&shared.revision!==doc.revision&&shared.user!==doc.changedBy)toast('Список обновил '+doc.changedBy)
  shared=doc;state.votes=Object.fromEntries(Object.entries(doc.votes).map(([k,a])=>[k,a.length]));drawFamily()
  }catch{if($('#familyRows'))$('#familyRows').textContent='Нет доступа к серверу. Проверьте вход и соединение.'}
 }
@@ -112,20 +112,22 @@ function drawFamily(){
  if(page!==7||!shared||!$('#board'))return
  const d=shared
  $('#familyRows').innerHTML=`<small>Вход · ${d.user} · версия ${d.revision}</small>`+d.items.map(x=>`<div class="line2"><input type="checkbox" aria-label="Куплено" onchange="editFamily('toggle','${x.id}')" ${x.done?'checked':''}><span style="${x.done?'text-decoration:line-through':''}">${escapeText(x.title)}<small>${escapeText(x.by)}</small></span><button aria-label="Убрать" onclick="if(confirm('Убрать из общего списка?'))editFamily('delete','${x.id}')">${icon('close')}</button></div>`).join('')
- $('#board').innerHTML=`<section class="box2"><h3>Общий холодильник</h3><p class="sub">Синхронизация количества вручную. Сроки и места хранения остаются на устройстве.</p><p>${Object.entries(d.stock).map(([k,q])=>k+' '+amount(k,q)).join(' · ')||'Пока пусто'}</p><div class="utility"><button onclick="if(confirm('Заменить общие количества домашними?'))editFamily('stock','','',state.stock)">Отправить мои запасы</button><button onclick="useFamilyStock()">Применить общие</button></div></section>
+ $('#board').innerHTML=`<section class="box2"><h3>Общий холодильник</h3><p class="sub">Синхронизация количества вручную. В семью передаются годные остатки из общего справочника. Личные продукты и сроки остаются в аккаунте.</p><p>${Object.entries(d.stock).map(([k,q])=>k+' '+amount(k,q)).join(' · ')||'Пока пусто'}</p><div class="utility"><button onclick="sharePantry3()">Отправить мои запасы</button><button onclick="useFamilyStock()">Применить общие</button></div></section>
  <div class="layout"><section class="panel"><h3>Кто готовит</h3>${dates.map(dt=>{const k=localISO(dt);return `<label class="line2"><span>${date(dt)}</span><select onchange="editFamily('duty','${k}',this.value)"><option value="">Не назначено</option>${d.members.map(u=>`<option ${d.duties[k]===u?'selected':''}>${u}</option>`).join('')}</select></label>`}).join('')}</section>
  <aside><section class="panel"><h3>Голоса за блюда</h3>${Object.entries(d.votes).sort((a,b)=>b[1].length-a[1].length).map(([id,a])=>`<button class="plain" onclick="details(${id})">${dishes[id].name} · ${a.length}</button>`).join('')||'<small>Откройте рецепт и проголосуйте за него.</small>'}</section></aside></div>
  <details class="box2"><summary>Состояние сервера</summary>${d.user==='family'?'<button class="tint" onclick="refreshServer(this)">Обновить каталоги Омска в фоне</button>':''}<p>${d.db} · Ollama ${d.ai?'настроена':'отключена'}</p>${d.feeds.map(([k,t])=>`<small>${k} · ${new Date(t).toLocaleString('ru')}</small>`).join('')||'Пока нет загруженных каталогов.'}</details>`
 }
 function useFamilyStock(){
- if(!shared||!confirm('Заменить местные количества общими? Проверьте сроки после переноса.'))return
- remember();change({...state,stock:{...shared.stock}});toast('Запасы заменены',true)
+ if(!shared||!confirm('Заменить общие продукты и очистить их сроки и партии? Личные продукты останутся.'))return
+ const own=o=>Object.fromEntries(Object.entries(o||{}).filter(([k])=>state.goods?.[k]))
+ if(Object.keys(shared.stock).some(k=>!keys.includes(k)))return toast('Обновите страницу для загрузки семейного каталога')
+ remember();change({...state,lots:own(state.lots),expiry:own(state.expiry),zones:own(state.zones),stock:{...shared.stock,...own(state.stock)}});toast('Запасы заменены',true)
 }
 function bindFamily(){
  drawFamily();pullFamily(true)
  $('#familyForm').onsubmit=async e=>{e.preventDefault();const f=e.target;if(await editFamily('add','',f.elements[0].value))f.reset()}
 }
-setInterval(()=>{if(page===7&&!document.hidden&&!modal.open&&!$('#board select:focus'))pullFamily()},8000)
+setInterval(()=>{if(page===7&&!document.hidden&&!modal.open&&!$('#board select:focus'))pullFamily()},3000)
 
 async function refreshServer(button){
  button.disabled=true

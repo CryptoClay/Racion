@@ -5,11 +5,11 @@ const code=['catalog','data','engine','extras','week','period','app','market','e
 const account={initial:{catalogSize:1148,custom:[{id:1148,name:'Личный',type:0,items:{Рис:80},time:20,breakfast:false}],notes:{1148:'OK'},plan:[0,1148,2],extras:{0:1148},likes:[1148]}}
 eval(code+'\n('+test.toString()+')()')
 function test(){
- assert.equal(builtInCount,1235)
- assert.equal(keys.length,228)
- assert.equal(sauceBook.length,12)
+ assert.equal(builtInCount,3115)
+ assert.equal(keys.length,1102)
+ assert.equal(sauceBook.length,144)
  assert.deepEqual(Object.values(foodCategories()).flat().sort(),keys)
- for(const k of keys)assert.ok([...dishes.slice(0,builtInCount),...sauceBook].some(d=>k in d.items),k)
+ for(const k of keys)assert.ok(prices[k]>0&&nutrients[k].length===3,k)
  for(const d of [...dishes,...sauceBook]){
   calculate(d,state)
   assert.ok(d.kcal>0&&Number.isFinite(d.cost),d.name)

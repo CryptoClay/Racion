@@ -20,11 +20,18 @@
 <script>
 const form=document.querySelector('form'), field=document.querySelector('#pass'), show=document.querySelector('#eye')
 show.onclick=()=>{field.type=field.type==='password'?'text':'password'; show.setAttribute('aria-label',field.type==='text'?'Скрыть пароль':'Показать пароль');show.classList.toggle('on')}
+const invite=new URLSearchParams(location.hash.slice(1)).get('invite')
+if(invite){form.querySelector('h1').textContent='Вступить в семью';form.querySelector('p').textContent='Придумайте логин из латинских букв в нижнем регистре и пароль от 12 символов.';form.querySelector('.submit').textContent='Создать аккаунт'}
 form.onsubmit=async e=>{
  e.preventDefault()
  const button=form.querySelector('.submit'), error=form.querySelector('[role=alert]')
  button.disabled=true;error.textContent=''
  try{
+ if(invite){
+ const res=await fetch('/api/join',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:form.elements.username.value,password:field.value,token:invite})})
+ if(!res.ok){error.textContent=res.status===409?'Имя занято':res.status===403?'Приглашение истекло или уже использовано':'Проверьте логин и пароль';button.disabled=false;return}
+ history.replaceState(null,'','/login')
+ }
  const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:form.elements.username.value,password:field.value,remember:form.elements.remember.checked})})
  if(r.ok){location.replace('/');return}
  error.textContent=r.status===429?'Слишком много попыток. Повторите через 5 минут.':r.status===401?'Проверьте логин и пароль.':'Проверьте адрес сайта и настройки прокси.'

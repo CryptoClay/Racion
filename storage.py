@@ -50,6 +50,8 @@ def read_cache(key):
     with tx() as q:return q("SELECT saved,body FROM feeds WHERE name=?",key).fetchone()
 def refresh(kind,value,force=False):
     key=kind+":"+value
+    from src.studio import settings
+    if settings().get(kind) is False:raise ValueError("Источник отключён")
     with lock(key):
         old=read_cache(key)
         if old and not force and now()-old[0]<(3600000 if kind=="catalog" else 21600000):
@@ -60,6 +62,7 @@ def refresh(kind,value,force=False):
             if kind=="omsk" and not blob.get("products"):raise ValueError()
             if kind=="catalog" and not any(r.get("items") for r in blob["rows"]):raise ValueError()
             with tx(True) as q:
+                q("DELETE FROM failures WHERE k=?",key)
                 q("INSERT INTO feeds(name,saved,body) VALUES(?,?,?) ON CONFLICT(name) DO UPDATE SET saved=excluded.saved,body=excluded.body",key,now(),json.dumps(blob,ensure_ascii=False))
                 stamp=time.strftime("%Y-%m-%d")
                 best={}
@@ -72,6 +75,7 @@ def refresh(kind,value,force=False):
                     q("INSERT INTO points(day,shop,product,price) VALUES(?,?,?,?) ON CONFLICT(day,shop,product) DO UPDATE SET price=excluded.price",stamp,i,k,price)
                 q("DELETE FROM points WHERE day<?",time.strftime("%Y-%m-%d",time.localtime(time.time()-90*86400)))
             return blob
-        except (ValueError, KeyError, OSError, subprocess.SubprocessError):
+        except (ValueError, KeyError, OSError, subprocess.SubprocessError) as err:
+            with tx(True) as q:q("INSERT INTO failures VALUES(?,?,?) ON CONFLICT(k) DO UPDATE SET stamp=excluded.stamp,reason=excluded.reason",key,now(),type(err).__name__)
             if old:return json.loads(old[1])
             raise ValueError("Нет данных") from None

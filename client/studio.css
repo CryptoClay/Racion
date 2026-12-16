@@ -1,0 +1,19 @@
+.studio,.mygoods{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:14px 0 20px}
+.studio button,.mygoods button{width:auto;min-height:40px;padding:10px 14px;line-height:1.35;border-radius:13px;font-size:14px}
+.studio svg,.mygoods svg{width:18px;height:18px}
+.mygoods{max-height:250px;overflow:auto;align-items:stretch}
+.mygoods img{width:48px;height:48px;object-fit:cover;border-radius:12px}
+.mygoods button{text-align:left;overflow-wrap:anywhere;max-width:100%}
+.grid3{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:end;margin:12px 0}
+.grid3 :is(input,label,select){min-width:0;width:100%;margin:0}
+.metric3{display:grid;gap:6px;min-height:80px;padding:15px;background:color-mix(in srgb,var(--mint) 7%,var(--panel));border:1px solid var(--line);border-radius:16px;overflow-wrap:anywhere}
+.metric3 b{font-size:18px}
+#timerDock{position:fixed;bottom:85px;right:4%;display:flex;gap:5px;flex-wrap:wrap;z-index:90;max-width:92vw;box-shadow:0 10px 30px #0006}
+#timerDock button{width:auto;background:#1f4946;color:#defff6;padding:10px;border-radius:12px;font-size:13px}
+dialog #timerDock{position:sticky;bottom:0;right:auto}
+#timerDock[hidden],.choice[hidden]{display:none!important}
+#lotRows section{margin-bottom:10px}
+dialog .choice div{min-width:0;overflow-wrap:anywhere}
+dialog .choice b{white-space:nowrap}
+#make3 .rxLine,.rxBox .rxLine{gap:10px;padding-block:6px}
+@media(max-width:500px){.studio button{flex:1 1 43%;padding:10px 8px}.grid3{gap:8px}.metric3{padding:10px}.metric3 b{font-size:16px}}

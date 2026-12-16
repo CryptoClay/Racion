@@ -15,8 +15,8 @@ class TestApp(unittest.TestCase):
     def test_auth(self):
         self.assertEqual(TestClient(app).get('/api/home').status_code,401)
         self.assertEqual(TestClient(app).get('/api/sync').status_code,401)
-        self.assertEqual(self.api.get('/health').json()['recipes'],1235)
-        self.assertIn('Рацион 2.2',self.api.get('/').text)
+        self.assertEqual(self.api.get('/health').json()['recipes'],3115)
+        self.assertIn('Рацион 3.0',self.api.get('/').text)
         self.assertIn(self.api.get('/api/ask').status_code,(404,405))
         self.assertEqual(self.api.post('/api/ask',json={'question':'test','menu':''}).status_code,503)
     def test_copies(self):
@@ -100,3 +100,37 @@ class TestApp(unittest.TestCase):
         for i in range(8):
             self.assertEqual(domain.post('/api/login',json=dict(name='unknown',password='wrong')).status_code,401)
         self.assertEqual(domain.post('/api/login',json=dict(name='unknown',password='wrong')).status_code,429)
+
+    def test_studio(self):
+        self.assertEqual(self.api.get('/admin').status_code,200)
+        invite=self.api.post('/api/invite',json={}).json()['token']
+        other=TestClient(app)
+        profile=dict(name='guest3',password=pwd,token=invite)
+        self.assertEqual(other.post('/api/join',json=profile).status_code,200)
+        self.assertEqual(other.post('/api/join',json=dict(profile,name='another')).status_code,403)
+        self.assertEqual(other.post('/api/login',json=profile).status_code,200)
+        self.assertEqual(other.get('/admin').status_code,403)
+        self.assertEqual(other.post('/api/invite',json={}).status_code,403)
+        rev=self.api.get('/api/studio').json()['rev']
+        args=dict(kind='goods',key='Сыр пробный',rev=rev,value=dict(aisle='Сыры',p=21,f=24,c=0,kcal=300,price=600,pack=120,diet=1))
+        self.assertEqual(other.post('/api/studio',json=args).status_code,403)
+        self.assertEqual(self.api.post('/api/studio',json=args).status_code,200)
+        self.assertEqual(self.api.post('/api/studio',json=args).status_code,409)
+        self.assertIn('Сыр пробный',other.get('/api/studio').json()['goods'])
+        self.assertEqual(other.post('/api/push',json={'endpoint':'http://localhost/'}).status_code,422)
+        self.assertEqual(other.get('/api/admin/system').status_code,403)
+        self.assertEqual(self.api.get('/api/admin/system').status_code,200)
+        self.assertEqual(other.post('/api/draft',json=dict(foods={'Рис':2},minutes=25,gear=['pot'],question='рис')).status_code,503)
+        self.assertEqual(other.get('/offline.html').status_code,200)
+        self.assertEqual(self.api.get('/icon512.png').status_code,200)
+
+    def test_draft_validation(self):
+        body=dict(foods={'Рис':90},minutes=25,gear=['pot'],question='рис')
+        with patch.dict(os.environ,{'OLLAMA_URL':'http://local.invalid'}),patch('urllib.request.urlopen') as contact:
+            def ask(items):
+                data=json.dumps(dict(items=items,name='Каша',steps=['Вскипятить воду','Сварить рис'],time=20,breakfast=True,tools=['pot']))
+                contact.return_value.__enter__.return_value.read.return_value=json.dumps({'response':data})
+                return self.api.post('/api/draft',json=body).status_code
+            self.assertEqual(ask({'Рис':65}),200)
+            self.assertEqual(ask({'Картофель':40}),502)
+            self.assertEqual(ask({'Рис':-1}),502)

@@ -56,7 +56,7 @@ def install(app, seeds):
             if not q("SELECT 1 FROM accounts WHERE name=?",name).fetchone():
                 q("INSERT INTO accounts(name,secret) VALUES(?,?)",name,encoded(password))
     dummy=encoded(secrets.token_hex())
-    anonymous={'/login','/login.css','/icon.svg','/dish0.webp','/dish2.webp','/dish8.webp','/sw.js','/health','/metrics'}
+    anonymous={'/offline.html','/manifest.webmanifest','/icon192.png','/icon512.png','/login','/login.css','/icon.svg','/dish0.webp','/dish2.webp','/dish8.webp','/sw.js','/health','/metrics'}
 
     @app.middleware("http")
     async def gate(req: Request, call_next):
@@ -65,7 +65,7 @@ def install(app, seeds):
             origin=req.headers.get('origin')
             if (origin and urlsplit(origin).netloc.lower()!=req.headers.get('host','').lower()) or req.headers.get('sec-fetch-site','same-origin')!='same-origin':
                 return Response(status_code=403)
-        if path not in anonymous and not (path=='/api/login' and req.method=='POST'):
+        if path not in anonymous and not (path in ('/api/login','/api/join') and req.method=='POST'):
             name=await run_in_threadpool(person,req.cookies.get('ration_sid'))
             if not name or req.headers.get('x-ration-user',name)!=name:
                 if path in ('/','/index.html'):return RedirectResponse('/login',303,headers={'Cache-Control':'no-store'})

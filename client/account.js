@@ -1,5 +1,6 @@
 // The only local draft is scoped to this tab and account. The server owns the last acknowledged revision.
 const account=(()=>{
+ let shared={}
  let name='',rev=0,base='',pending='',timer,writing,conflict=false,ready=false,notice='',key='',initial=null
  const rawFetch=window.fetch.bind(window)
  const login=()=>location.replace('/login')
@@ -80,6 +81,7 @@ const account=(()=>{
      if(response.status===401)login()
      return response
    }
+   shared=await request('studio')
    const saved=JSON.parse(sessionStorage.getItem(key)||'null')
    if(saved&&saved.pending!==base){
      initial=JSON.parse(saved.pending);pending=saved.pending;conflict=saved.rev!==rev
@@ -95,7 +97,7 @@ const account=(()=>{
    ready=true
    document.getElementById('waitLogin')?.remove()
    const last=Number(sessionStorage.getItem('ration-page')??-1);sessionStorage.removeItem('ration-page')
-   if(last>=0&&last<=7&&Number.isInteger(last))go(last)
+   if(location.pathname==="/admin")adminPanel();else if(last>=0&&last<=7&&Number.isInteger(last))go(last)
    if(conflict)resolveConflict()
    if(pending)flush()
    setInterval(poll,12000)
@@ -105,7 +107,7 @@ const account=(()=>{
  }
  async function logout(){
    if(!await flush())return toast('Сначала сохраните изменения')
-   try{await request('logout',{});sessionStorage.removeItem(key);login()}catch{toast('Выход не подтверждён. Проверьте сеть')}
+   try{await disablePush3();await request('logout',{});sessionStorage.removeItem(key);login()}catch{toast('Выход не подтверждён. Проверьте сеть')}
  }
  function password(){
    dialog('Сменить пароль',`<form id="passwd"><label>Текущий пароль<input name="current" type="password" maxlength="256" autocomplete="current-password" required></label><label>Новый пароль<input name="password" type="password" minlength="12" maxlength="256" autocomplete="new-password" placeholder="От 12 символов" required></label><small>Потребуется снова войти на всех устройствах.</small><button class="primary">Сменить пароль и выйти</button><p role="alert"></p></form>`)
@@ -153,6 +155,6 @@ const account=(()=>{
    ${linkRow('lock','Сменить пароль','account.password()')}
    ${legacy()?linkRow('download','Прежнее меню','account.importOld()','Из этого браузера'):''}</section>`
  }
- return {get initial(){return initial},boot,store,poll,logout,manage,card,password,restore,importOld}
+ return {get shared(){return shared},get user(){return name},flush,get initial(){return initial},boot,store,poll,logout,manage,card,password,restore,importOld}
 })()
 account.boot().catch(()=>{document.querySelector('#waitLogin').textContent='Не удалось открыть рацион. Проверьте соединение и обновите страницу.'})

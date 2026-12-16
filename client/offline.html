@@ -1,0 +1,19 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Рацион · Без сети</title>
+<style>body{background:#12191b;color:white;max-width:680px;margin:6vh auto;padding:24px;font:17px/1.6 system-ui}h1,small{color:#5ce1c3}input,button{box-sizing:border-box;width:100%;padding:14px;background:#1f3031;border:1px solid #456;border-radius:12px;color:white;font:inherit;margin:5px 0}button{background:#5ce1c3;color:#132224}pre{white-space:pre-wrap;font:inherit}</style>
+<h1>Рацион · Без сети</h1><p>Здесь можно прочитать сохранённое меню и список покупок.</p><form><input type="password" placeholder="Пароль копии" required><button>Открыть копию</button></form><pre></pre><a href="/" style="color:#5ce1c3">Вернуться в приложение</a>
+<script>
+async function cryptCopy(password,data,restore=false){
+ if(!crypto.subtle)throw Error('Для шифрования нужен HTTPS или localhost');
+ const enc=new TextEncoder(),raw=restore?Uint8Array.from(atob(data.slice(3)),c=>c.charCodeAt(0)):crypto.getRandomValues(new Uint8Array(28));
+ const material=await crypto.subtle.importKey('raw',enc.encode(password),'PBKDF2',false,['deriveKey']);
+ const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:raw.slice(0,16),iterations:600000,hash:'SHA-256'},material,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+ const opts={name:'AES-GCM',iv:raw.slice(16,28)};
+ if(restore)return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt(opts,key,raw.slice(28))));
+ const body=new Uint8Array(await crypto.subtle.encrypt(opts,key,enc.encode(JSON.stringify(data))));
+ let str=String.fromCharCode(...raw);for(let n=0;n<body.length;n+=8192)str+=String.fromCharCode(...body.slice(n,n+8192));
+ return 'v1.'+btoa(str)
+}
+const data=localStorage.getItem('ration-offline3')
+if(!data){document.querySelector('form').hidden=true;document.querySelector('p').textContent='Копия ещё не создана. После подключения откройте Профиль → Приложение и уведомления.'}
+document.querySelector('form').onsubmit=async e=>{e.preventDefault();try{document.querySelector('pre').textContent=await cryptCopy(e.target.elements[0].value,data,true);e.target.reset()}catch{document.querySelector('pre').textContent='Проверьте пароль'}}
+</script></html>

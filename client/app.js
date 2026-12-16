@@ -32,6 +32,12 @@ const initial=JSON.parse(JSON.stringify(state));
 try{state=account.initial||state}catch{}
 state={...initial,variety:true,locked:[],target:0,city:"omsk",stock:{},batch:[1,1,1],rates:[{},{},{}],store:0,pack:true,eco:false,ai:true,custom:[],...state};
 // Translate legacy array positions, including any personal recipes interleaved with downloads.
+if(typeof account!=='undefined'&&account.shared){
+ for(const [k,v] of Object.entries(account.shared.goods||{}))registerFood(k,v)
+ for(const [i,d] of Object.entries(account.shared.recipes||{}))if(dishes[i])Object.assign(dishes[i],d)
+}
+for(const [k,v] of Object.entries(state.goods||{}))registerFood(k,v);
+if(!Object.keys(state.goods||{}).every(k=>keys.includes(k)))throw Error('Неверные данные продукта');
 const builtInCount=dishes.length;
 const legacyCount=state.catalogSize||28;
 const personal=[],translated=new Map();
@@ -65,9 +71,9 @@ state.locked=state.locked.filter(i=>i>=0&&i<state.plan.length);
 const rub=n=>n.toLocaleString('ru',{maximumFractionDigits:2})+' ₽';
 const sum=(arr,key)=>arr.reduce((s,id)=>s+dishes[id][key],0);
 const amount=(k,q)=>q+' '+unitName(k);
-const image=d=>d.style?plateArt(d):!d.remote?`<span class="placeholder">${icon('chef')}Мой рецепт</span>`:`<img src="dish${d.photo??d.id}.webp" alt="">`;
+const image=d=>d.cover?`<img src="${d.cover}" alt="">`:d.id>=1235&&d.remote?`<img loading="lazy" src="dish${d.photo}.webp" alt="Вариант подачи" title="Пример подачи для группы блюд">`:d.style?plateArt(d):!d.remote?`<span class="placeholder">${icon('chef')}Мой рецепт</span>`:`<img src="dish${d.photo??d.id}.webp" alt="">`;
 function dialog(title,html){
- for(const child of modal.querySelectorAll('#notice,#clock'))document.body.append(child);
+ for(const child of modal.querySelectorAll('#notice,#clock,#timerDock'))document.body.append(child);
  modal.innerHTML=`<div class="row"><h2>${title}</h2><button class="plain" aria-label="Закрыть" onclick="modal.close()">${icon('close')}</button></div>${html}`;
  if(!modal.open)modal.showModal();modal.scrollTop=0;
 }
@@ -137,7 +143,7 @@ function toggle(key,x){
 }
 function details(id,i=-1){
  const d=dishes[id],g=i<0?[]:group(i,state),countDays=g.filter(j=>!state.skips.includes(j)).length||1,n=portions(state)*countDays;
- dialog(d.name,image(d)+meta(d)+dishInfo(d,i)+recipeTools(id,i,n)+`<h3>Порций · ${n} — ${rub(d.cost*n)}</h3><small>${g.map(short).join(' · ')}</small>`+Object.entries(d.items).map(([k,q])=>`<div class="row item">${k}<b>${amount(k,Math.ceil(q*portions(state))*countDays)}</b></div>`).join('')+instructions(d,n)+recipeExtras(id,n));bindRecipe(d);
+ dialog(d.name,image(d)+(d.id>=1235&&d.remote?"<small>Вариант рецепта · общее фото группы</small>":"")+meta(d)+dishInfo(d,i)+recipeTools(id,i,n)+`<h3>Порций · ${n} — ${rub(d.cost*n)}</h3><small>${g.map(short).join(' · ')}</small>`+Object.entries(d.items).map(([k,q])=>`<div class="row item">${k}<b>${amount(k,Math.ceil(q*portions(state))*countDays)}</b></div>`).join('')+instructions(d,n)+recipeExtras(id,n));bindRecipe(d);
 }
 function macros(ids){return ['Б','Ж','У'].map((m,i)=>m+' '+(ids.reduce((v,id)=>v+dishes[id].macros[i],0)).toLocaleString('ru',{maximumFractionDigits:1})+' г').join(' · ')}
 function meta(d,ready=false){return `<div class="meta"><span>${icon('time')}${ready?'Уже готово':d.time+' мин'}</span>${state.cal?`<span>${icon('fire')}${d.kcal} ккал</span><small>${macros([d.id])} на порцию</small>`:''}</div>`}
@@ -151,6 +157,7 @@ function card(id,i){
  ${page===2?`<small class="kitchenHint">${methodOptions(d).flat().map(k=>equipment[k]).join(' · ')}${category===7?' · Не хватает позиций — '+stockMatch(d,state).missing:''}</small>`:''}<div class="row bottom"><b>${rub(d.cost*portions(state))}<small>на ${state.people} чел.</small></b>${page?`<button class="tint" onclick="details(${id},${j})">Рецепт</button>`:`<button class="tint" onclick="swap(${day*3+i})">${icon('swap')}Заменить</button>`}</div></div></article>`;
 }
 function render(){
+ reconcileLots(state);
  if(todayApp){todayApp.unmount();todayApp=null}
  updatePeriod();
  dishes.forEach(d=>calculate(d,state));
@@ -160,5 +167,6 @@ function render(){
  $('main').innerHTML=warning+[menu,shopping,catalog,pantry,analytics,profile,()=>'<div id="today"></div>',familyPage][page]();
  if(page===6)todayDashboard();if(page===7)bindFamily();
  enhance();
+ if(typeof studioBar==="function")studioBar();
  if(page===2){$("#find").value=query;filterCards()}
 }

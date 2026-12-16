@@ -19,13 +19,14 @@ function adjust(lines,kind){
  if(expired.length){
  if(!confirm('Срок истёк · '+expired.join(', ')+'. Списать старые остатки как отходы и добавить новые покупки?'))return;
  logEvent('waste',expired.map(k=>({k,q:stock[k],cost:rate(k,state)*stock[k]})));
- for(const k of expired){delete stock[k];delete state.expiry[k];if(state.opened)delete state.opened[k]}
+ for(const k of expired){if(state.lots)delete state.lots[k];delete stock[k];delete state.expiry[k];if(state.opened)delete state.opened[k]}
  }
  }
  for(const {k,q} of lines){
  stock[k]=(stock[k]||0)+(kind==='buy'?q:-q);
  if(stock[k]<=0){delete stock[k];delete state.expiry[k];if(state.opened)delete state.opened[k]}
  }
+ for(const {k,q} of lines)if(state.lots?.[k]?.length)moveLot(state,k,kind==='buy'?q:-q,kind==='waste');
  logEvent(kind,lines);modal.close();change({...state,stock});toast('Запасы обновлены',true)
 }
 function finishMeal(i){
@@ -74,20 +75,21 @@ function receipt(){
  try{const r=await fetch('/api/ocr',{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:file});if(!r.ok)throw Error();area.value=(await r.json()).text;toast('Сверьте данные с чеком')}catch{toast('Не удалось прочитать фото. Вставьте текст чека.')}}
  $('#parse').onclick=()=>{
  const rows=area.value.trim().split('\n').slice(0,100);
- $('#review').innerHTML=`<form id="ticket"><small>Продукт · количество · сумма, ₽</small>${rows.map(t=>{
- const k=keys.find(k=>t.toLowerCase().includes(k.toLowerCase())),a=t.match(/\d+(?:[.,]\d+)?/g)?.map(v=>+v.replace(',','.'))||[];
- return `<fieldset><small>${escapeText(t)}</small><div class="row"><select><option value="">Пропуск</option>${keys.map(v=>`<option value="${v}" ${v===k?'selected':''}>${v}, ${unitName(v)}</option>`).join('')}</select><input type="number" min="1" max="999999" value="${a.at(-2)||''}"><input type="number" step=".01" min="0" max="999999" value="${a.at(-1)??''}"></div></fieldset>`
+ $('#review').innerHTML=`<datalist id="checkFoods">${foodOptions()}</datalist><form id="ticket"><small>Продукт · количество · сумма, ₽</small>${rows.map(t=>{
+ const {k,qty,cost}=parseTicket3(t);
+ return `<fieldset><small>${escapeText(t)}</small><div class="row"><input list="checkFoods" value="${k||''}" placeholder="Пропуск"><input type="number" min="1" max="999999" value="${qty||''}"><input type="number" step=".01" min="0" max="999999" value="${cost??''}"></div></fieldset>`
  }).join('')}<button class="primary">В запасы и расходы</button></form>`;
  $('#ticket').onsubmit=e=>{e.preventDefault();const lines=Array.from(e.target.querySelectorAll('fieldset'),f=>{const [k,q,c]=f.elements;return {k:k.value,q:+q.value,cost:c.value?+c.value:-1}}).filter(l=>l.k);
- if(!lines.length||lines.some(l=>!l.q||l.cost<0))return toast('Проверьте количество и сумму');adjust(lines,'buy')}
+ if(!lines.length||lines.some(l=>!keys.includes(l.k)||!l.q||l.cost<0))return toast('Проверьте количество и сумму');adjust(lines,'buy')}
  }
 }
 function fridge(){
  const items=Object.keys(state.stock).sort((a,b)=>(state.expiry[a]||'z').localeCompare(state.expiry[b]||'z'));
- return `<div class="utility"><button class="tint" onclick="nearMeals()">Что подходит из запасов?</button><button onclick="category=5;query=methodFilter='';eligibleOnly=true;maxMinutes=0;go(2)">Всё есть дома</button><button onclick="reservePanel()">Минимум и вскрытие</button><button onclick="photoStock()">По фото</button><button onclick="scanCode()">Штрихкод</button><button onclick="personalFood()">Свои продукты · ${state.other?.length||0}</button></div>
+ return `<div class="utility"><button class="tint" onclick="nearMeals()">Что подходит из запасов?</button><button onclick="category=5;query=cuisine3=methodFilter='';eligibleOnly=true;maxMinutes=0;go(2)">Всё есть дома</button><button onclick="reservePanel()">Минимум и вскрытие</button><button onclick="photoStock()">По фото</button><button onclick="scanCode()">Штрихкод</button><button onclick="personalFood()">Свои продукты · ${state.other?.length||0}</button></div>
  ${items.length?`<section class="panel"><div class="row"><h3>Сроки и хранение</h3><b>≈ ${rub(items.reduce((v,k)=>v+usable(k,state)*rate(k,state),0))}</b></div><div class="storage">${items.map(k=>`<button onclick="storageItem(${keys.indexOf(k)})"><span>${k} · ${amount(k,state.stock[k])}<small>${state.zones[k]||'Место не выбрано'}</small></span><small class="${state.expiry[k]&&state.expiry[k]<=localISO(atDay(localISO(),3))?'warn':''}">${state.expiry[k]?(state.expiry[k]<localISO()?'Истёк срок':'До '+date(atDay(state.expiry[k],0))):'Указать срок'}</small></button>`).join('')}</div></section>`:''}`
 }
 function storageItem(j){
+ if(state.lots?.[keys[j]]?.length)return lotsPanel(j);
  const k=keys[j];
  dialog(k,`<label>Годен до<input id="expires" type="date" value="${state.expiry[k]||''}"></label><label>Где хранится<select id="zone">${['Холодильник','Морозилка','Шкаф'].map(v=>`<option ${state.zones[k]===v?'selected':''}>${v}</option>`).join('')}</select></label><button class="primary" id="storeMeta">Сохранить</button><hr><label>Списать как отходы, ${unitName(k)}<input id="discard" type="number" min="1" max="${state.stock[k]}" value="${state.stock[k]}"></label><button id="bin">Списать</button>`);
  $('#storeMeta').onclick=()=>{remember();state.expiry[k]=$('#expires').value;state.zones[k]=$('#zone').value;modal.close();render();toast('Место и срок обновлены',true)};
@@ -99,7 +101,7 @@ function personalFood(){
  $('#other').onsubmit=e=>{e.preventDefault();state.other.push(Array.from(e.target.querySelectorAll('input'),x=>x.value));render();personalFood()}
 }
 function scanCode(){
- dialog('Штрихкод',`<small>При первом вводе выберите продукт. Связь с кодом сохранится на этом устройстве.</small><form id="scan"><input type="file" accept="image/*" capture="environment"><input id="barcode" inputmode="numeric" pattern="[0-9]{6,18}" placeholder="Цифры под штрихкодом" required><select id="scanItem">${keys.map(k=>`<option value="${k}">${k}, ${unitName(k)}</option>`).join('')}</select><input required type="number" min="1" max="999999" placeholder="Количество"><button class="primary">Добавить</button></form>`);
+ dialog('Штрихкод',`<small>При первом вводе выберите продукт. Код сохранится в аккаунте.</small><form id="scan"><input type="file" accept="image/*" capture="environment"><input id="barcode" inputmode="numeric" pattern="[0-9]{6,18}" placeholder="Цифры под штрихкодом" required><select id="scanItem">${keys.map(k=>`<option value="${k}">${k}, ${unitName(k)}</option>`).join('')}</select><input required type="number" min="1" max="999999" placeholder="Количество"><button class="primary">Добавить</button></form>`);
  const f=$('#scan'),[photo,code,k,q]=f.elements;
  code.oninput=()=>{if(state.codes?.[code.value])k.value=state.codes[code.value]};
  photo.onchange=async()=>{try{code.value=(await new BarcodeDetector().detect(await createImageBitmap(photo.files[0])))[0].rawValue;code.oninput()}catch{toast('Введите код вручную')}};

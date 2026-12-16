@@ -10,11 +10,11 @@ const signature=a=>[a.name,a.size,a.store].join('|');
 const baseName=u=>u==='г'?'кг':u==='мл'?'л':'шт.';
 function offer(k,s,i){
  if(s.rates[i][k]!=null)return;
- const now=Date.now(),pricesForKey=s.city==='omsk'?lookup[i][k]:undefined,saved=s.city==='omsk'&&s.picks?.[i+'-'+k];
+ const enabled=typeof account!=='undefined'?account.shared?.settings:null;const now=Date.now(),pricesForKey=enabled?.omsk===false?undefined:s.city==='omsk'?lookup[i][k]:undefined,saved=s.city==='omsk'&&s.picks?.[i+'-'+k];
  const specific=saved&&(productsByName[i].get(saved)||s.chosenGoods?.[i+'-'+k]);
  if(specific?.until>now&&specific.unitName===unitName(k))return specific;
  const normal=pricesForKey?.find(a=>a.until>now);
- const promo=feed.city===s.city&&feed.rows?.[i]?.items?.[k];
+ const promo=enabled?.catalog!==false&&feed.city===s.city&&feed.rows?.[i]?.items?.[k];
  return s.discounts!==false&&promo?.until>now&&(!normal||promo.rate<normal.rate)?promo:normal;
 }
 async function fetchRegular(city,force,id){
@@ -50,7 +50,7 @@ async function fetchRegular(city,force,id){
 
 
 }
-const source=(k,i)=>state.rates[i][k]!=null?2:offer(k,state,i)?.cat?0:offer(k,state,i)?1:3;
+const source=(k,i)=>state.rates[i][k]!=null||state.goods?.[k]?2:offer(k,state,i)?.cat?0:offer(k,state,i)?1:3;
 const labelsPrice=['Каталог','Акции','Свои цены','Оценка'];
 const coverage=(items,i)=>items.filter(k=>source(k,i)<2).length;
 const available=()=>state.city==='omsk'?shelfRows.filter(a=>a.i===state.store&&a.until>Date.now()):[];
@@ -107,7 +107,7 @@ function groupedList(){
  ${foods.map(k=>{
  const a=offer(k,state,i),sz=packSize(k,state,i),checked=state.checked.includes(k),src=source(k,i)
  return `<div class="rxFood ${checked?'rxDone':''}"><label><input type="checkbox" aria-label="Куплено — ${k}" onchange="toggle('checked','${k}')" ${checked?'checked':''}><span>${icon('check')}</span></label>
- <button onclick="browse('${k}')"><span><strong>${k}</strong><small>${sz?buy[k]/sz+' × '+amount(k,sz):amount(k,buy[k])}${extra[k]?' · остаток '+amount(k,extra[k]):''}</small>${a?`<small class="rxSku">${escapeText(a.name)}</small>`:''}</span>
+ <button onclick="browse('${k}')"><span><strong>${k}</strong><small>${rub(rate(k,state,i)*unit(k))} / ${baseName(unitName(k))} · ${sz?buy[k]/sz+' × '+amount(k,sz):amount(k,buy[k])}${extra[k]?' · остаток '+amount(k,extra[k])+(extra[k]>buy[k]/2?' · более половины пачки':''):''}</small>${a?`<small class="rxSku">${escapeText(a.name)}</small>`:''}</span>
  <span><b>${rub(roundSum(k,buy))}</b><small class="rxBadge rxSource${src}">${['Каталог','Акция','Своя цена','Оценка'][src]}</small></span>${icon('right')}</button></div>`
  }).join('')}</details>`).join('')||`<div class="rxEmpty">${mark('checkList')}<p>${term?'Совпадений нет. Измените запрос.':!Object.keys(buy).length?'Всё есть дома':filterBuy===1?'Все покупки отмечены':'Нет товаров с оценочной ценой'}</p></div>`
 }

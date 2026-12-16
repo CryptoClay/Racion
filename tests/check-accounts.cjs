@@ -14,6 +14,7 @@ function client(legacy=null){
    setInterval(){},addEventListener(){},setTimeout,clearTimeout,scrollTo(){},location:{reload(){ctx.reloaded=true}},
    Vue:{createApp:()=>({mount(){},unmount(){}})},sessionStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},localStorage:{getItem:k=>k==="ration2"?legacy:null,setItem(){}},
    fetch:async(url,opt)=>{
+    if(url==='/api/studio')return Response.json({goods:{},recipes:{},rev:0,settings:{}})
     if(!url.startsWith('/api/me'))return Response.json({},{status:503})
     if(opt.method==='POST'){
       const input=JSON.parse(opt.body)

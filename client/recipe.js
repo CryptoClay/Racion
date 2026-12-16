@@ -1,4 +1,4 @@
-function newRecipe(seed=null){
+function newRecipe(seed=null,offerPlan=false){
  const box=document.createElement('dialog');
  box.id='recipePicker';
  box.setAttribute('aria-labelledby','newTitle');
@@ -108,15 +108,15 @@ function newRecipe(seed=null){
  if(!steps.length)return fail(2,'Опишите приготовление блюда.',$r('textarea'));
  const type=Math.max(kind.selectedIndex-1,...Object.keys(items).map(k=>kitchenGoods[k]?kitchenGoods[k].diet:['Курица','Говядина','Индейка'].includes(k)?3:['Лосось','Треска'].includes(k)?2:['Яйца','Молоко','Сливки','Пармезан','Творог','Сметана','Йогурт','Фета'].includes(k)?1:0));
  if(kind.selectedIndex&&kind.selectedIndex-1<type)return fail(0,'Состав не подходит для выбранного типа питания. Выберите «По ингредиентам».',kind);
- const d={tools:$r("#ownTool").value?[$r("#ownTool").value]:undefined,id:dishes.length,name:escapeText(title.value.trim()),recipe:steps.join(' '),steps,time:+mins.value,type,breakfast,items};
+ const d={tools:$r("#ownTool").value?[$r("#ownTool").value]:seed?.tools,id:dishes.length,name:escapeText(title.value.trim()),recipe:steps.join(' '),steps,time:+mins.value,type,breakfast,items};
  dishes.push(d);state.custom.push(d);if($r('.saveLike input').checked)state.likes.push(d.id);
- category=2;query=methodFilter='';maxMinutes=0;eligibleOnly=false;box.close();go(2)
+ category=2;query=cuisine3=methodFilter='';maxMinutes=0;eligibleOnly=false;box.close();go(2);if(offerPlan)chooseSlot(d.id)
  };
  $r('.mini').onclick=()=>box.close();box.onclose=()=>box.remove();
  if(seed){
- if(seed.breakfast)meal[0].click();title.value=seed.name;mins.value=seed.time;
+ if(seed.tools?.length===1)$r("#ownTool").value=seed.tools[0];if(seed.breakfast)meal[0].click();title.value=seed.name;mins.value=seed.time;
  for(const {k,input} of rows)input.value=seed.items[k]||'';
- seed.steps.slice(0,30).forEach((t,i)=>{if(i)addStep(false);many('textarea')[i].value=t.slice(0,2000)})
+ (seed.steps||[seed.recipe||""]).slice(0,30).forEach((t,i)=>{if(i)addStep(false);many('textarea')[i].value=t.slice(0,2000)})
  }
  show(0);box.showModal()
 }
