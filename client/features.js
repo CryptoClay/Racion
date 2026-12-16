@@ -1,8 +1,8 @@
 let shared=null, lastHome=0
 Object.assign(paths,{dashboard:'M3 3h7v7H3zM14 3h7v10h-7zM3 14h7v7H3zM14 17h7v4h-7z',family:'M14 21v-2a6 6 0 0 0-12 0v2M12 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M16 4q6 3 0 7m1 3q5 1 5 7'})
-tabs.push('Главная','Семья')
+tabs.push('Главная','Семья','ИИ-помощник')
 Object.assign(state,{monthLimit:25000,reserve:{},opened:{},notes:{},hiddenWidgets:[],weight:{},weekLimit:0,weekendLimit:0,...structuredClone(state)})
-$('#logo').innerHTML+= '<span id="vTag">3.0</span>'
+$('#logo').innerHTML+= '<span id="vTag">3.1</span>'
 $('#logo').onclick=()=>go(6)
 function toolsPanel(){
  dialog('Главная страница',`<p class="sub">Отметьте виджеты для главного экрана</p>${[['cal','Питание'],['cash','Бюджет месяца'],['stock','Запасы']].map(([k,v])=>`<label class="line2"><input type="checkbox" ${state.hiddenWidgets.includes(k)?'':'checked'} onchange="toggle('hiddenWidgets','${k}')">${v}</label>`).join('')}<button class="primary" onclick="modal.close();go(6)">На главную</button>`)
@@ -49,9 +49,7 @@ function assistantPanel(){
  if(/бюджет|расход/.test(q))return financeSettings()
  if(/ужин|завтрак|обед|приготов|запас/.test(q))return quickChef(m,/завтрак/.test(q)?0:1,/запас/.test(q))
  out.textContent='Доступные команды — меню, бюджет, завтрак, обед, ужин, из запасов.'}
- $('#aiAsk').onclick=async()=>{if(!f.reportValidity())return;out.textContent='Готовлю ответ…'
- try{const menu=JSON.stringify({бюджет:state.budget,дома:state.stock,исключить:[...state.avoid,...state.house.flatMap(m=>m.avoid)],меню:dates.map((_,i)=>dayIds(i).map(id=>dishes[id].name))}).slice(0,5500)
- const r=await post('/api/ask',{question:f.elements[0].value,menu});out.textContent=r.text}catch{out.textContent='Модель недоступна. Проверьте подключение Ollama и имя модели.'}}
+ $('#aiAsk').onclick=()=>{if(f.reportValidity())chefAI.ask(f.elements[0].value)}
 }
 function recipeExtras(id,n){
  const d=dishes[id],yieldG=state.weight[id]||0

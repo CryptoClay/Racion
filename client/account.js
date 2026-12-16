@@ -97,7 +97,7 @@ const account=(()=>{
    ready=true
    document.getElementById('waitLogin')?.remove()
    const last=Number(sessionStorage.getItem('ration-page')??-1);sessionStorage.removeItem('ration-page')
-   if(location.pathname==="/admin")adminPanel();else if(last>=0&&last<=7&&Number.isInteger(last))go(last)
+   if(location.pathname==="/admin")adminPanel();else if(last>=0&&last<=8&&Number.isInteger(last))go(last)
    if(conflict)resolveConflict()
    if(pending)flush()
    setInterval(poll,12000)

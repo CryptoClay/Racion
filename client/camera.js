@@ -5,21 +5,7 @@ function photoStock(){
  const file=e.target.files[0];if(!file)return
  if(file.size>5800000)return toast('Выберите фото до 5,8 МБ')
  f.textContent='Распознаю продукты…'
- try{
- const r=await fetch('/api/vision',{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:file})
- if(!r.ok)throw Error()
- const a=(await r.json()).items.filter(k=>keys.includes(k))
- f.innerHTML=a.length?a.map(k=>`<label class="line2"><span>${k} · ${unitName(k)}</span><input type="number" min="0" max="99999" placeholder="0"></label>`).join('')+'<button class="primary">Пополнить запасы</button>':'Совпадений нет. Добавьте продукты вручную.'
- f.onsubmit=ev=>{
- ev.preventDefault();const stock={...state.stock}
- for(const [j,k] of a.entries()){
- const q=+f.elements[j].value;if(!q)continue
- if(stock[k]&&!usable(k,state))return toast('Сначала спишите просроченный остаток')
- stock[k]=(stock[k]||0)+q
- }
- remember();modal.close();change({...state,stock});toast('Запасы обновлены',true)
- }
- }catch{f.textContent='Не удалось прочитать фото. Проверьте VISION_MODEL и подключение Ollama.'}
+ await chefAI.send(file);f.textContent=''
  }
 }
 function discountPanel(){

@@ -163,9 +163,9 @@ function render(){
  dishes.forEach(d=>calculate(d,state));
  let warning='';
  try{account.store(state)}catch{warning='<p class="warn">Браузер не сохранил изменения. Проверьте доступ к локальному хранилищу.</p>'}
- $('nav').innerHTML=[6,0,2,1,3,4,5].map(i=>`<button class="${i===page?'active':''}" onclick="go(${i})">${icon(['calendar','cart','chef','home','chart','user','dashboard','family'][i])}${innerWidth<=1209?["План","Покупки","Рецепты","Запасы","Итоги","Профиль","Главная","Семья"][i]:tabs[i]}</button>`).join('');
- $('main').innerHTML=warning+[menu,shopping,catalog,pantry,analytics,profile,()=>'<div id="today"></div>',familyPage][page]();
- if(page===6)todayDashboard();if(page===7)bindFamily();
+ $('nav').innerHTML=[6,0,2,1,3,4,5,8].map(i=>`<button class="${i===page?'active':''}" onclick="go(${i})">${icon(['calendar','cart','chef','home','chart','user','dashboard','family','spark'][i])}${innerWidth<=1209?["План","Покупки","Рецепты","Запасы","Итоги","Профиль","Главная","Семья","ИИ"][i]:tabs[i]}</button>`).join('');
+ $('main').innerHTML=warning+[menu,shopping,catalog,pantry,analytics,profile,()=>'<div id="today"></div>',familyPage,()=>chefAI.page()][page]();
+ if(page===6)todayDashboard();if(page===7)bindFamily();if(page===8)chefAI.mount();
  enhance();
  if(typeof studioBar==="function")studioBar();
  if(page===2){$("#find").value=query;filterCards()}

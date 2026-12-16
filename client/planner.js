@@ -40,7 +40,7 @@ function lockButton(i,inDialog=false){
  return `<button title="${label} при пересборке недели" aria-label="${label}" aria-pressed="${pinned}" class="mini ${pinned?'on':''}" onclick="pin(${i});${inDialog?'details(state.plan['+i+'],'+i+')':''}">${icon(pinned?'lock':'unlock')}</button>`;
 }
 function recipeTools(id,i,n){
- return `<div class="utility"><button onclick="subPanel(${id},${i})">Замены</button><button onclick="queueDish(${id},${i},${n})">Готовить параллельно</button></div><div class="row cooktools"><button class="primary" onclick="completed={};cook(${id},${i},${n},0)">${icon('chef')}Готовить</button>${i<0?'':lockButton(i,true)+`<button class="mini" aria-label="Заменить" title="Заменить" onclick="swap(${i})">${icon('swap')}</button>`}
+ return `${typeof chefAI==='undefined'?'':chefAI.tools(id)}<div class="utility"><button onclick="subPanel(${id},${i})">Замены</button><button onclick="queueDish(${id},${i},${n})">Готовить параллельно</button></div><div class="row cooktools"><button class="primary" onclick="completed={};cook(${id},${i},${n},0)">${icon('chef')}Готовить</button>${i<0?'':lockButton(i,true)+`<button class="mini" aria-label="Заменить" title="Заменить" onclick="swap(${i})">${icon('swap')}</button>`}
  ${i<0?`<button onclick="chooseSlot(${id})">В план</button><button onclick="modal.close();newRecipe(dishes[${id}])">Мой вариант</button>`:''}<button class="mini ${state.likes.includes(id)?'liked':''}" aria-label="Избранное" onclick="toggle('likes',${id});details(${id},${i})">${icon('heart')}</button></div>`;
 }
 function cook(id,i,n,j){

@@ -195,24 +195,7 @@ function listenStep(){
  if(step!==j&&step>=0&&step<cookingSteps(dishes[id]).length)cook(id,i,n,step);else toast('Команда не выполнена')
  };r.onerror=()=>toast('Проверьте доступ к микрофону');r.start()
 }
-async function genPanel(){
- dialog('Рецепт с ИИ',`<p>Локальная Ollama получит ваш запрос и список доступных продуктов. Перед сохранением проверьте состав и шаги.</p><form id="ai3"><textarea required maxlength="600" placeholder="Что приготовить в аэрогриле за 30 минут?"></textarea><button class="primary">Создать черновик</button></form><div id="aiOut"></div>`)
- $('#ai3').onsubmit=async e=>{
- e.preventDefault();const f=e.target,out=$('#aiOut')
- const avoid=[...state.avoid,...state.house.flatMap(m=>m.avoid)]
- const allowed=keys.filter(k=>foodDiet(k)<=state.diet&&!avoid.some(x=>excludesFood({items:{[k]:1}},x)))
- const foods=allowed.filter(k=>f.elements[0].value.toLowerCase().includes(k.toLowerCase())).concat(allowed.filter(k=>usable(k,state)),allowed.filter(k=>!kitchenGoods[k]),['Соль','Чеснок','Куриная грудка','Куриный фарш','Говяжий фарш','Перец болгарский','Ананасы консервированные','Креветки','Чёрный перец'].filter(k=>allowed.includes(k)))
- f.querySelector('button').disabled=true;out.textContent='Готовлю черновик…'
- try{
- const d=await post('/api/draft',{question:f.elements[0].value,foods:Object.fromEntries([...new Set(foods)].slice(0,100).map(k=>[k,usable(k,state)])),gear:Object.keys(equipment).filter(k=>availableTool(k,state)),minutes:state.time})
- if(!Object.keys(d.items).every(k=>allowed.includes(k))||!d.tools.every(k=>Object.hasOwn(equipment,k)&&availableTool(k,state)))throw Error()
- calculate(d,state)
- out.innerHTML=`<h3>${escapeText(d.name)}</h3><p>${d.kcal} ккал · ${rub(d.cost)} за порцию</p>${Object.entries(d.items).map(([k,q])=>`<div class="rxLine"><span>${k}</span><b>${amount(k,q)} · дома ${usable(k,state)}</b></div>`).join('')}<button class="tint">Проверить шаги и сохранить</button>`
- out.querySelector('button').onclick=()=>{modal.close();newRecipe(d,true)}
- }catch{out.textContent='Проверьте Ollama и состав ответа. Некорректный черновик не сохранён.'}finally{f.querySelector('button').disabled=false}
- }
-}
-
+function genPanel(){chefAI.fridge()}
 function foodDiet(k){return kitchenGoods[k]?.diet??(['Курица','Говядина','Индейка'].includes(k)?3:['Лосось','Треска'].includes(k)?2:['Яйца','Молоко','Сливки','Пармезан','Творог','Сметана','Йогурт','Фета'].includes(k)?1:0)}
 async function invitePanel(){
  if(account.user!=='family')return toast('Приглашения создаёт владелец семьи')
@@ -235,7 +218,7 @@ async function adminPanel(){
  if(!r.ok)return dialog('Администрирование','Нет доступа к серверу')
  const x=await r.json(),s=account.shared.settings||{}
  dialog('Администрирование',`<div class="grid3">${[['База',x.db],['Redis',x.redis?'Подключён':'Нет связи'],['Celery',x.worker&&Date.now()-x.worker<240000?'Работает':'Нет сигнала'],['Ollama',x.ai?'Настроена':'Выключена']].map(([k,v])=>`<div class="metric3"><small>${k}</small><b>${v}</b></div>`).join('')}</div>
- <div class="studio">${action('Аккаунты','account.manage()','user')}${action('Пригласить','invitePanel()')}${action('Копия меню','cloud()','cloud')}${action('Обновить цены','refreshServer(this)','cart')}</div>
+ <div class="studio">${action('Модели и нагрузка','chefAI.monitor()','spark')}${action('Аккаунты','account.manage()','user')}${action('Пригласить','invitePanel()')}${action('Копия меню','cloud()','cloud')}${action('Обновить цены','refreshServer(this)','cart')}</div>
  <section class="rxBox"><h3>Справочник семьи</h3><p>Изменения видны после перезагрузки. Личные продукты останутся в своём аккаунте.</p>
  <div class="studio">${action('Добавить продукт',"goodsPanel(-1,'',true)")}</div>
  <form id="editFood"><input required list="all3" placeholder="Изменить продукт"><datalist id="all3">${foodOptions(keys.filter(k=>unitName(k)==='г'&&!state.goods?.[k]))}</datalist><button>Открыть карточку</button></form>
@@ -243,7 +226,7 @@ async function adminPanel(){
  <form id="sources3"><label>Модель Ollama<input name="model" maxlength="80" value="${escapeText(x.model)}"></label>
  <label class="flex"><input type="checkbox" name="omsk" ${s.omsk!==false?'checked':''}>Каталог Омска</label><label class="flex"><input type="checkbox" name="catalog" ${s.catalog!==false?'checked':''}>Акции</label><button class="primary">Сохранить настройки</button></form>
  <h3>Ошибки загрузки</h3>${x.errors.map(([k,t,msg])=>`<small>${escapeText(k)} · ${new Date(t).toLocaleString('ru')} · ${escapeText(msg)}</small>`).join('')||'Нет записей'}
- <h3>Обновления</h3><p>3.0 · Партии, свои продукты, заготовки, приглашения и офлайн-копия</p><p>2.2 · Моя кухня и соусы</p><p>2.1 · Аккаунты и синхронизация</p>`)
+ <h3>Обновления</h3><p>3.1 · ИИ-помощник, очередь, меню и распознавание фото</p><p>3.0 · Партии, свои продукты, заготовки, приглашения и офлайн-копия</p><p>2.2 · Моя кухня и соусы</p><p>2.1 · Аккаунты и синхронизация</p>`)
  $('#editFood').onsubmit=e=>{e.preventDefault();const i=keys.indexOf(e.target.elements[0].value);if(i>=0&&unitName(keys[i])==='г'&&!state.goods?.[keys[i]])goodsPanel(i,'',true);else toast('Выберите продукт из списка')}
  $('#sources3').onsubmit=e=>{e.preventDefault();const a=e.target.elements;publish3('settings','config',{model:a.model.value,omsk:a.omsk.checked,catalog:a.catalog.checked})}
  $('#editDish').onsubmit=e=>{

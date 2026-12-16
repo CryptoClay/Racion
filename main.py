@@ -24,6 +24,8 @@ with closing(sqlite3.connect("file:catalog/recipes.sqlite?mode=ro",uri=True)) as
 install(app,users)
 from src import studio
 studio.routes(app,foods,count)
+from src import assistant
+assistant.routes(app)
 @app.middleware("http")
 async def protect(req:Request,next):
     if req.method=="POST":
@@ -38,7 +40,7 @@ async def protect(req:Request,next):
 @app.get("/health")
 def health():
     with tx() as q:q("SELECT 1")
-    return {"ok":True,"version":"3.0","recipes":count}
+    return {"ok":True,"version":"3.1","recipes":count}
 @app.get("/metrics")
 def metrics():
     with tx() as q:

@@ -16,7 +16,7 @@ class TestApp(unittest.TestCase):
         self.assertEqual(TestClient(app).get('/api/home').status_code,401)
         self.assertEqual(TestClient(app).get('/api/sync').status_code,401)
         self.assertEqual(self.api.get('/health').json()['recipes'],3115)
-        self.assertIn('Рацион 3.0',self.api.get('/').text)
+        self.assertIn('Рацион 3.1',self.api.get('/').text)
         self.assertIn(self.api.get('/api/ask').status_code,(404,405))
         self.assertEqual(self.api.post('/api/ask',json={'question':'test','menu':''}).status_code,503)
     def test_copies(self):
@@ -134,3 +134,138 @@ class TestApp(unittest.TestCase):
             self.assertEqual(ask({'Рис':65}),200)
             self.assertEqual(ask({'Картофель':40}),502)
             self.assertEqual(ask({'Рис':-1}),502)
+
+class TestAssistant(unittest.TestCase):
+    def setUp(self):
+        import httpx
+        from storage import tx
+        from src import assistant
+        self.ai=assistant
+        with tx(True) as q:
+            q("DELETE FROM ai_queue")
+        self.api=TestClient(app)
+        self.other=TestClient(app)
+        for c,name in [(self.api,'family'),(self.other,'alex')]:
+            self.assertEqual(c.post('/api/login',json=dict(name=name,password=pwd)).status_code,200)
+        self.enterContext(patch.dict(os.environ,dict(OLLAMA_URL='http://ollama',OLLAMA_MODEL='gemma3:4b')))
+        self.calls=[]
+        self.answer='Готово'
+        def respond(req):
+            if req.url.path in ('/api/tags','/api/ps'):
+                return httpx.Response(200,json={'models':[dict(name='gemma3:4b',size=3000)]})
+            self.calls.append(json.loads(req.content))
+            lines=[dict(response=self.answer[:2]),dict(response=self.answer[2:]),dict(done=True,eval_count=4,eval_duration=10**9)]
+            return httpx.Response(200,text='\n'.join(map(json.dumps,lines)))
+        client=httpx.AsyncClient
+        self.enterContext(patch.object(httpx,'AsyncClient',lambda **kw:client(transport=httpx.MockTransport(respond),**kw)))
+
+    def submit(self,kind='chat',**data):
+        x=self.api.post('/api/ai',json=dict(kind=kind,title='Вопрос',**data))
+        self.assertEqual(x.status_code,200,x.text)
+        return x.json()
+
+    def process(self):
+        import asyncio
+        row=self.ai.claim()
+        self.assertIsNotNone(row)
+        self.assertIsNone(self.ai.claim())
+        asyncio.run(self.ai.run(row))
+        return next(v for v in self.ai.history(row[1]) if v['id']==row[0])
+
+    def test_owner_cache_lease_cancel(self):
+        from storage import tx
+        uid=self.submit()['id']
+        self.assertEqual(self.submit()['id'],uid)
+        self.assertEqual(self.other.get('/api/ai').json()['jobs'],[])
+        self.assertEqual(self.other.get('/api/ai/stream/'+uid).status_code,404)
+        self.other.post('/api/ai/remove/'+uid,json={})
+        self.assertEqual(self.other.get('/api/admin/ai').status_code,403)
+        self.assertEqual(self.other.post('/api/admin/ai',json=dict(mode='warm',model='gemma3:4b')).status_code,403)
+        self.ai.claim()
+        with tx(True) as q:
+            q("UPDATE ai_queue SET pulse=0")
+        item=self.process()
+        self.assertEqual(item['answer'],'Готово')
+        self.assertEqual(item['speed'],4)
+        self.assertTrue(self.submit()['cached'])
+        self.assertEqual(self.api.get('/api/ai/stream/'+uid).json()['status'],'done')
+        self.assertEqual(len(self.calls),1)
+        self.submit(parent=uid)
+        row=self.ai.claim()
+        self.api.post('/api/ai/remove/'+row[0],json={})
+        self.assertFalse(self.ai.report(row[0],row[-1],'late'))
+        self.assertEqual(len(self.ai.history('family')),1)
+
+    def test_actions(self):
+        self.submit('describe',dish=1)
+        self.assertEqual(self.process()['result']['dish'],1)
+        self.submit('swap',options=['Эдам → Гауда'])
+        self.answer=json.dumps(dict(number=1,reason='Вкус'))
+        self.assertEqual(self.process()['result']['choice'],'Эдам → Гауда')
+        draft=dict(question='ужин',foods={'Рис':80},gear=['pot'],minutes=25)
+        recipe=dict(items={'Рис':60},name='Каша',steps=['Вскипятить воду','Сварить рис'],time=20,breakfast=True,tools=['pot'])
+        self.submit('recipe',draft=draft)
+        self.answer=json.dumps(recipe)
+        self.assertEqual(self.process()['result'],recipe)
+        self.submit('recipe',draft=dict(draft,foods={'Рис':5}))
+        self.assertEqual(self.process()['status'],'failed')
+
+    def test_monitor_and_vision(self):
+        import io
+        from PIL import Image
+        from storage import tx
+        self.assertEqual(self.api.get('/api/admin/ai').json()['models'],['gemma3:4b'])
+        self.assertEqual(self.api.post('/api/admin/ai',json=dict(mode='warm',model='unknown')).status_code,422)
+        for mode in ('warm','unload'):
+            self.api.post('/api/admin/ai',json=dict(mode=mode,model='gemma3:4b'))
+            self.assertEqual(self.process()['status'],'done')
+        self.assertEqual(self.calls[-1]['keep_alive'],0)
+        f=io.BytesIO()
+        Image.new('RGB',(16,16)).save(f,'PNG')
+        send=lambda b:self.api.post('/api/ai/photo',content=b,headers={'content-type':'application/octet-stream'})
+        self.assertEqual(send(b'bad').status_code,422)
+        uid=send(f.getvalue()).json()['id']
+        self.answer=json.dumps(dict(items=['Груша']))
+        self.assertEqual(self.process()['result']['items'],['Груша'])
+        self.assertTrue(self.calls[-1]['images'])
+        with tx() as q:
+            self.assertEqual(q('SELECT body FROM ai_queue WHERE id=?',uid).fetchone()[0],'{}')
+
+    def test_week(self):
+        from storage import tx
+        with tx(True) as q:
+            q("UPDATE accounts SET doc=? WHERE name='family'",json.dumps(dict(
+                budget=30000,time=40,batch=[1,2,3],plan=[0,1,2],custom=[],avoid=['Рис'])))
+        self.submit('week',offers={'Гречка':[90,800]})
+        self.answer=json.dumps(dict(number=1,reason='Разнообразие'))
+        job=self.process()
+        self.assertEqual(job['status'],'done',job)
+        p=job['result']['plan']
+        self.assertEqual(len(p),21)
+        self.assertEqual(p[2],p[8])
+        self.assertEqual(p[1],p[4])
+        self.assertGreater(job['result']['cost'],0)
+        self.assertTrue(self.calls[0]['stream'])
+
+
+    def test_worker_lifecycle(self):
+        import asyncio
+        # Simulate the pause between tokens on a CPU-only server.
+        from unittest.mock import patch
+        async def token_stream(row,live):
+            if row[2]=='warm':
+                return 'warm',{},0
+            live[0]='При'
+            await asyncio.sleep(1.7)
+            return 'Привет',{},4
+        with patch.object(self.ai,'execute',token_stream), TestClient(app) as client:
+            client.post('/api/login',json=dict(name='family',password=pwd))
+            uid=client.post('/api/ai',json=dict(kind='chat',title='Тест очереди')).json()['id']
+            for _ in range(60):
+                if self.ai.history('family')[0]['answer']:
+                    break
+                time.sleep(.1)
+            lines=client.get('/api/ai/stream/'+uid).text.splitlines()
+            self.assertEqual(json.loads(lines[0])['answer'],'При')
+            self.assertEqual(json.loads(lines[-1])['answer'],'Привет')
+            self.assertEqual(self.ai.history('@boot')[0]['status'],'done')
