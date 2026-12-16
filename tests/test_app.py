@@ -172,6 +172,17 @@ class TestAssistant(unittest.TestCase):
         asyncio.run(self.ai.run(row))
         return next(v for v in self.ai.history(row[1]) if v['id']==row[0])
 
+    def test_fast_chat(self):
+        uid=self.api.post('/api/ai',json=dict(kind='chat',title='привет, что умеешь?')).json()['id']
+        self.assertEqual(self.ai.history('family')[0]['status'],'done')
+        self.assertIsNone(self.ai.claim())
+        self.assertFalse(self.ai.is_help('Привет, что умеешь приготовить из риса?'))
+        self.submit(parent=uid)
+        item=self.process()
+        self.assertEqual(len(self.calls),1)
+        self.assertIsNotNone(item['result']['metrics']['first'])
+        self.assertEqual(item['result']['metrics']['generate'],1)
+
     def test_owner_cache_lease_cancel(self):
         from storage import tx
         uid=self.submit()['id']

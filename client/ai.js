@@ -28,8 +28,32 @@ const chefAI=(()=>{
    return true
   }catch(e){toast(e.message);return false}
  }
+ let includeAll=false
+ function chatContext(text){
+  const q=text.toLowerCase()
+  if(!parent&&/^(?:привет[ ,!.]*)?что (?:ты )?умеешь[?!. ]*$/.test(q))return ''
+  const full=includeAll||!!parent
+  const lines=['Питание: '+['растительное','с яйцами и молочным','с рыбой','все продукты'][state.diet]]
+  const avoid=[...new Set(omitted())]
+  if(avoid.length)lines.push('Исключить: '+avoid.join(', '))
+  if(lines.join('\n').length>1800)throw Error('Список исключений слишком длинный для чата. Используйте подбор в разделе плана.')
+  if(full||/меню|рацион|план питан|мо[иёе] (завтрак|обед|ужин)|на недел|сегодня|завтра|вчера/.test(q)){
+   lines.push('Меню: '+state.plan.slice(0,21).map(i=>dishes[i].name).join(', ').slice(0,900))
+  }
+  if(full||/запас|холодильник|дома|приготов|сготов|докупить|есть в наличии|что (есть|сделать)|остатк/.test(q)){
+   const list=stocks()
+   if(list.length)lines.push('Запасы: '+list.slice(0,40).map(k=>k+' '+amount(k,usable(k,state))).join(', ').slice(0,760))
+  }
+  if(full||/бюджет|цен|стоим|эконом|руб|₽|меню|недел/.test(q))lines.push('Бюджет '+state.budget+' ₽, человек '+state.people)
+  if(full||/готов|рецепт|испечь|пожарить|техник|ужин|обед|завтрак|блюд/.test(q)){
+   lines.push(state.time+' мин, '+Object.keys(equipment).filter(k=>availableTool(k,state)).map(k=>equipment[k]).join(', '))
+  }
+  return lines.join('\n').slice(0,3800)
+ }
  function ask(text){
-  if(text.trim())return send({kind:'chat',title:text.trim(),parent,context:context()+'\nМеню: '+state.plan.slice(0,21).map(i=>dishes[i].name).join(', ').slice(0,1300)})
+  try{
+   if(text.trim())return send({kind:'chat',title:text.trim(),parent,context:chatContext(text)})
+  }catch(e){toast(e.message)}
  }
  function pageView(){
   return `<section class="ai31"><div class="row"><div><h1>ИИ-помощник</h1><small id="aiModel">Подключаюсь к серверу…</small></div>
@@ -37,13 +61,14 @@ const chefAI=(()=>{
    <div class="aiGrid"><div class="aiDesk">
    <div class="aiActions">${action('Меню на 7 дней','chefAI.week()','calendar')}${action('Из запасов','genPanel()','chef')}${action('Разобрать фото','photoStock()','home')}</div>
    <div id="aiThread"></div>
-   <form id="aiComposer"><small id="aiParent"></small><textarea rows="3" maxlength="850" required placeholder="Например, что приготовить из куриного фарша за 20 минут?">${esc(draft)}</textarea>
+   <form id="aiComposer"><label class="aiContext"><input type="checkbox" id="aiAll" ${includeAll?'checked':''}>Всегда учитывать меню и запасы</label><small id="aiParent"></small><textarea rows="3" maxlength="850" required placeholder="Например, что приготовить из куриного фарша за 20 минут?">${esc(draft)}</textarea>
    <div class="row"><small>Enter — отправить · Shift + Enter — новая строка</small><button class="primary">${icon('spark')}Спросить</button></div></form>
-   <small>Запрос, меню и запасы обрабатывает настроенная Ollama. Проверяйте состав и шаги перед готовкой.</small>
+   <small>Меню и запасы добавляются по смыслу вопроса. На приветствия отвечает встроенная справка. Проверяйте состав и шаги перед готовкой.</small>
    </div><aside class="aiSide"><h3>История <small>До 30 запросов</small></h3><div id="aiRecent"></div></aside></div></section>`
  }
  function mount(){
   const form=$('#aiComposer'),input=form.querySelector('textarea')
+  $('#aiAll').onchange=e=>includeAll=e.target.checked
   input.oninput=()=>draft=input.value
   input.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();form.requestSubmit()}}
   form.onsubmit=async e=>{e.preventDefault();const btn=form.querySelector('button');if(btn.disabled)return;btn.disabled=true;await ask(input.value);btn.disabled=false}
@@ -88,6 +113,10 @@ const chefAI=(()=>{
  function status(j){
   return j.status==='waiting'?'В очереди · № '+j.position:j.status==='running'?'Готовлю · '+Math.max(0,Math.floor((Date.now()-j.started)/1000))+' с':j.status==='failed'?'Ошибка':j.hits?'Готово · повторный запрос':'Готово'
  }
+ function timing(j){
+  const m=j.result.metrics
+  return `<small class="aiTiming">${j.hits?'Исходный запрос · ':''}Очередь ${Math.max(0,(j.started-j.created)/1000).toFixed(1)} с · Первый текст ${esc(m.first)} с · Загрузка ${esc(m.load)} с · Вход ${esc(m.tokens)} ток. за ${esc(m.prompt)} с · Генерация ${esc(m.generate)} с · ${esc(j.speed)} ток/с</small>`
+ }
  function paint(){
   const j=current(),target=$('#aiThread'),prev=target.querySelector('.aiAnswer')
   const follow=!prev||prev.scrollHeight-prev.scrollTop-prev.clientHeight<45,scroll=prev?.scrollTop||0
@@ -100,6 +129,7 @@ const chefAI=(()=>{
   const act={photo:'Проверить продукты',week:'Посмотреть неделю',swap:'Открыть вариант',describe:'Сохранить в карточке',recipe:'Проверить рецепт'}[j.kind]
   target.innerHTML=`<div class="aiQuestion">${esc(j.title)}</div><div class="aiAnswer"><small>${icon('spark')}${esc(j.model)} · ${status(j)}</small>
    <div class="aiText">${esc(j.answer||(!j.error?'Подготавливаю ответ…':''))}${pending(j)?'<i></i>':''}</div>
+   ${j.result.metrics?timing(j):''}
    ${j.error?'<p class="warn">'+esc(j.error)+'</p>':''}</div>
    <div class="aiActions">${j.status==='done'?(act?'<button class="primary" onclick="chefAI.review()">'+act+'</button>':'')+'<button onclick="chefAI.follow()">Уточнить</button>':''}
    <button onclick="chefAI.remove()">${pending(j)?'Отменить':'Удалить'}</button></div>`
@@ -237,5 +267,5 @@ const chefAI=(()=>{
   }
   update()
  }
- return {page:pageView,mount,ask,send,week,fridge,tools,dish,review,pick,reset,follow,remove,monitor}
+ return {chatContext,page:pageView,mount,ask,send,week,fridge,tools,dish,review,pick,reset,follow,remove,monitor}
 })()

@@ -40,7 +40,7 @@ async def protect(req:Request,next):
 @app.get("/health")
 def health():
     with tx() as q:q("SELECT 1")
-    return {"ok":True,"version":"3.1","recipes":count}
+    return {"ok":True,"version":"3.1.1","recipes":count}
 @app.get("/metrics")
 def metrics():
     with tx() as q:

@@ -1,5 +1,6 @@
 """Persistent per-account Ollama jobs. No open proxy or public model port."""
 import asyncio
+import time
 import base64
 import hashlib
 import io
@@ -63,8 +64,21 @@ def vision_model(q):
     return row[0] if row else os.getenv("VISION_MODEL") or studio.model()
 
 
+def is_help(text):
+    words = ' '.join(re.findall(r'[а-яёa-z0-9]+',text.casefold()))
+    return bool(re.fullmatch(
+        r'(?:(?:привет|здравствуй|здравствуйте|добрый день|добрый вечер|доброе утро) )?'
+        r'(?:что (?:ты )?умеешь|чем (?:ты )?можешь помочь|как пользоваться помощником|помощь)'
+        r'|привет|здравствуй|здравствуйте', words))
+
+
 def enqueue(owner, kind, title, payload, model=None):
-    if not base():
+    help_only = kind=='chat' and 'previous' not in payload and is_help(title)
+    if help_only:
+        payload = {}
+        model = 'Справка Рациона'
+
+    if not help_only and not base():
         raise HTTPException(503, 'Включите OLLAMA_URL на сервере')
     model = model or (studio.model() if kind != 'photo' else None)
     stamp = now()
@@ -87,6 +101,11 @@ def enqueue(owner, kind, title, payload, model=None):
         uid = secrets.token_hex(12)
         q("""INSERT INTO ai_queue(id,owner,kind,title,model,body,cachekey,status,created,pulse)
           VALUES(?,?,?,?,?,?,?,'waiting',?,?)""", uid, owner, kind, title, model, dump(payload), key, stamp, stamp)
+        if help_only:
+            answer = ('Привет! Могу составить меню на неделю, придумать блюдо из запасов, '
+                      'разобрать фото продуктов или подобрать замену ингредиенту. '
+                      'Выбери действие сверху или спроси «Что приготовить из фарша за 20 минут?».')
+            q("UPDATE ai_queue SET status='done', started=?, answer=? WHERE id=?",stamp,answer,uid)
         q(f"""DELETE FROM ai_queue WHERE owner=? AND NOT ({ACTIVE}) AND id NOT IN
            (SELECT id FROM ai_queue WHERE owner=? ORDER BY created DESC LIMIT 30)""", owner, owner)
         return dict(id=uid, cached=False)
@@ -218,6 +237,8 @@ async def execute(row, live):
                    prompt=prompt, options=dict(num_ctx=4096,temperature=.25,
                    num_predict={'recipe':1150,'describe':180,'chat':900}.get(kind,350)))
     text = ''
+    first = None
+    start = time.monotonic()
     async with httpx.AsyncClient(timeout=httpx.Timeout(360,connect=10),trust_env=False) as client:
         async with client.stream('POST',base()+'/api/generate',json=req) as r:
             r.raise_for_status()
@@ -228,6 +249,8 @@ async def execute(row, live):
                 if part.get('error'):
                     raise Invalid('Ошибка Ollama. Проверьте модель и поддержку изображений.')
                 text += part.get('response','')
+                if first is None and text.strip():
+                    first = round(time.monotonic()-start,2)
                 if not schema:
                     live[0] = text
                 if part.get('done'):
@@ -244,6 +267,11 @@ async def execute(row, live):
         raise Invalid('Пустой ответ модели.')
     elif part.get('done_reason')=='length':
         text += '\n\nДостигнут лимит ответа. Можно попросить продолжение.'
+    if kind=='chat':
+        result['metrics'] = dict(first=first, tokens=part.get('prompt_eval_count'),
+            load=round((part.get('load_duration') or 0)/1e9,2),
+            prompt=round((part.get('prompt_eval_duration') or 0)/1e9,2),
+            generate=round((part.get('eval_duration') or 0)/1e9,2))
     if kind=='describe':
         result = dict(dish=d['dish'],name=title)
     return text,result,speed

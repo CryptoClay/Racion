@@ -29,3 +29,6 @@
 @media(max-width:850px){.aiGrid{grid-template-columns:100%}.aiDesk,.aiSide{padding:14px}.ai31 h1{font-size:24px}.ai31 .row{flex-wrap:wrap}.aiEmpty{padding:28px 4px}#aiComposer .row small{display:none}.ai31 .row button,.aiActions button{font-size:13px;padding:10px}.aiActions button{flex:auto;justify-content:center}#aiComposer .row button{width:100%}.ai31{padding:16px 0}}
 @media(max-width:520px){body header nav{display:grid;grid-template-columns:repeat(8,minmax(0,1fr))}body header nav button:nth-child(n){display:flex;min-width:0;padding-inline:0;font-size:clamp(8px,2.25vw,10px)}}
 @media(prefers-reduced-motion:reduce){.aiText i{animation:none}}
+#aiComposer .aiContext{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);cursor:pointer}
+#aiComposer .aiContext input{width:16px;height:16px;accent-color:var(--mint)}
+.aiAnswer .aiTiming{display:block;color:var(--muted);line-height:1.55;margin:14px 0 0}
