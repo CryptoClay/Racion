@@ -32,3 +32,94 @@
 #aiComposer .aiContext{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);cursor:pointer}
 #aiComposer .aiContext input{width:16px;height:16px;accent-color:var(--mint)}
 .aiAnswer .aiTiming{display:block;color:var(--muted);line-height:1.55;margin:14px 0 0}
+
+/* Диалоги, карточка повара и график администратора */
+.ai31{padding-top:26px}
+.aiGrid{grid-template-columns:minmax(0,1fr) clamp(238px,24vw,292px);gap:18px;margin-top:18px}
+.aiDesk,.aiSide{border-radius:22px;box-shadow:0 12px 40px #0000000a}
+.aiDesk{background:linear-gradient(148deg,#3cd9af0c,transparent 58%),var(--panel);padding:18px 22px}
+.aiSide{padding:18px}
+.aiSide h3{display:flex;align-items:center}
+.aiSide h3 small{font-weight:400}
+.aiDesk .quickAI{margin:0;padding:0 0 15px;border-bottom:1px solid var(--line)}
+.aiDesk .quickAI button{background:transparent;color:var(--mint);border:1px solid var(--line);border-radius:24px;padding:9px 13px}
+.aiDesk .quickAI button:hover{border-color:var(--mint);background:#40dcb10a}
+#chatFind{margin:10px 0 6px;width:100%;height:40px;border-radius:12px}
+#aiRecent{max-height:62vh}
+#aiRecent button{border:1px solid transparent;gap:6px;border-radius:14px}
+#aiRecent button b{font-size:14px}
+#aiRecent button.chosenAI{background:#52e2c711;border-color:#52e2c74d}
+#aiRecent button.chosenAI small:first-child{color:var(--mint)}
+#aiThread{position:relative;max-height:clamp(340px,56vh,720px);min-height:265px;overflow:auto;scrollbar-width:thin;overflow-anchor:none;padding-right:6px}
+.aiTurn+.aiTurn{border-top:1px solid var(--line)}
+.aiQuestion{background:#40c3a722;font-size:15px;max-width:84%;padding:12px 18px;margin:18px 0 0 auto}
+.aiDesk .aiAnswer{padding:16px 0 0;background:none;max-height:none;overflow:visible;border:none}
+.aiAnswer>small:first-child{font-weight:600;gap:7px;flex-wrap:wrap}
+.aiText{white-space:normal;line-height:1.6;font-size:15px}
+.aiText p,.aiText h4,.aiText ol,.aiText ul{margin:8px 0}
+.aiText strong{display:inline;font-weight:700}
+.aiText li+li{margin-top:5px}
+.aiText ol,.aiText ul{padding-left:24px}
+.aiText code{background:var(--bg);padding:2px 6px;border-radius:4px}
+.chatTable{overflow-x:auto;margin:12px 0}
+.chatTable table{border-collapse:collapse;width:100%;font-size:14px}
+.chatTable th,.chatTable td{padding:7px 10px;text-align:left;border:1px solid var(--line);vertical-align:top}
+.chatTable th{background:#52e2c70d}
+.aiAnswer summary{cursor:pointer;padding:9px 0;font-size:13px;color:var(--muted)}
+.aiAnswer .aiTiming{margin:3px 0 8px}
+.aiDesk .replyActions{margin:6px 0 15px;gap:4px}
+.aiDesk .replyActions button:not(.primary){padding:7px 10px;background:transparent;color:var(--muted);border:0;font-size:13px}
+.aiDesk .replyActions button:hover{color:var(--mint);background:#51e2c712}
+#aiComposer{border-radius:18px;margin:6px 0 12px;padding:13px 15px}
+#aiParent{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
+#aiComposer textarea{font-size:16px;min-height:60px;margin:3px 0;outline:none}
+#aiComposer .aiModes{display:flex;background:var(--panel);padding:3px;gap:2px;border-radius:11px}
+#aiComposer .aiModes button{background:none;color:var(--muted);border:0;font-size:13px;padding:8px 11px;font-weight:500;min-height:34px}
+#aiComposer .aiModes button[aria-pressed=true]{background:#52e2c720;color:var(--mint);font-weight:700}
+#aiComposer .aiContext{margin-top:10px}
+.aiDesk>small{font-size:12px;line-height:1.6}
+.dishAI{background:var(--bg);border-radius:18px;padding:18px;line-height:1.45}
+.dishAI .dishHead,.dishAI .lineAI{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.dishHead h3{font-size:21px;line-height:1.24}
+.dishHead>b{font-size:13px;color:var(--mint);flex:none}
+.dishAI .lineAI{padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}
+.dishAI .lineAI b{text-align:right;font-size:13px}
+.dishAI .lineAI b small{justify-content:flex-end}
+.dishAI small{color:var(--muted);font-size:12px;margin:3px 0;font-weight:400}
+.dishAI .macroAI{display:flex;flex-wrap:wrap;gap:5px;margin:14px 0}
+.macroAI span{background:#52e2c717;color:var(--mint);border-radius:8px;padding:5px 9px;font-size:13px}
+.dishAI select{margin-top:12px;width:100%;max-width:100%;background:var(--panel)}
+.dishAI summary{font-weight:600;color:var(--mint)}
+.dishAI details{margin-bottom:6px}
+.dishAI .aiActions{margin-bottom:0}
+.briefTop{display:grid;grid-template-columns:1fr 1.5fr 1fr;gap:8px}
+.briefLine{display:grid;grid-template-columns:minmax(0,1fr) 85px 27px 38px;align-items:center;gap:6px;margin:6px 0}
+#chefBrief input,#chefBrief textarea,#chefBrief select,#chefBrief label{min-width:0;width:100%}
+.briefLine button{padding:4px;font-size:20px;min-height:38px}
+#chefBrief h3{margin:12px 0 0}
+#chefBrief .primary,#tasteForm .primary{margin-top:12px}
+#briefInfo{color:var(--mint);font-size:14px}
+.bench{margin:14px 0;border-radius:15px;background:var(--bg);padding:14px}
+.cpuBars{height:88px;display:flex;gap:4px;align-items:flex-end;margin:12px 0 6px;border-bottom:1px solid var(--line)}
+.cpuBars i{background:linear-gradient(var(--mint),#318d80);flex:1;max-width:28px;border-radius:5px 5px 0 0}
+.benchHistory{max-height:175px;overflow:auto;margin-top:10px}
+.benchHistory div{display:grid;grid-template-columns:1fr auto;font-size:13px;padding:8px;border-top:1px solid var(--line)}
+.benchHistory small{grid-column:span 2}
+@media(max-width:850px){
+ .aiGrid{grid-template-columns:100%;gap:12px}
+ .aiDesk,.aiSide{padding:14px}
+ .ai31>.row .aiActions{margin:0}
+ .aiDesk .quickAI{display:flex;padding-bottom:9px;gap:4px}
+ .aiDesk .quickAI button{font-size:12px;padding:8px}
+ .aiQuestion{max-width:94%;font-size:14px}
+ .aiText{font-size:14px}
+ .dishAI{padding:12px}
+ .dishHead{flex-wrap:wrap}
+ #aiThread{padding-right:2px;max-height:58dvh;min-height:170px}
+ #aiComposer{padding:10px}
+ #aiComposer .aiModes{width:100%}
+ #aiComposer .aiModes button{flex:1;padding-inline:5px;width:auto;font-size:12px}
+ #aiRecent{max-height:32vh}
+ .briefLine{grid-template-columns:minmax(0,1fr) 68px 22px 34px}
+ .briefLine input{padding:6px}
+}

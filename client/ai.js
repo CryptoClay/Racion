@@ -32,8 +32,9 @@ const chefAI=(()=>{
  function chatContext(text){
   const q=text.toLowerCase()
   if(!parent&&/^(?:привет[ ,!.]*)?что (?:ты )?умеешь[?!. ]*$/.test(q))return ''
-  const full=includeAll||!!parent
+  const full=includeAll
   const lines=['Питание: '+['растительное','с яйцами и молочным','с рыбой','все продукты'][state.diet]]
+  if(kitchenChat.taste())lines.push(kitchenChat.taste())
   const avoid=[...new Set(omitted())]
   if(avoid.length)lines.push('Исключить: '+avoid.join(', '))
   if(lines.join('\n').length>1800)throw Error('Список исключений слишком длинный для чата. Используйте подбор в разделе плана.')
@@ -50,28 +51,48 @@ const chefAI=(()=>{
   }
   return lines.join('\n').slice(0,3800)
  }
+ let mode='normal',filter='',lastPaint=''
+ const names={short:'Кратко',normal:'Обычно',long:'Подробно'}
+ const intentLabel={name:'Идеи названий',replace:'Замена',recipe:'Карточка рецепта',plan:'План питания',cook:'Приготовление',help:'Справка',question:'Вопрос'}
  function ask(text){
+  const title=text.trim()
+  if(!title)return
+  const intent=kitchenChat.intent(title)
+  if(intent==='recipe'){design(title);return}
+  return chat(title,intent,parent,false)
+ }
+ function chat(title,intent,previous,redo){
   try{
-   if(text.trim())return send({kind:'chat',title:text.trim(),parent,context:chatContext(text)})
+   return send({kind:'chat',style:mode,title,parent:previous,intent,regenerate:redo,context:chatContext(title)})
   }catch(e){toast(e.message)}
  }
  function pageView(){
   return `<section class="ai31"><div class="row"><div><h1>ИИ-помощник</h1><small id="aiModel">Подключаюсь к серверу…</small></div>
-   <button onclick="chefAI.reset()">${icon('plus')}Новый вопрос</button></div>
+   <div class="aiActions"><button onclick="kitchenChat.prefs()">${icon('heart')}Мои вкусы</button><button class="tint" onclick="chefAI.reset()">${icon('plus')}Новый чат</button></div></div>
    <div class="aiGrid"><div class="aiDesk">
-   <div class="aiActions">${action('Меню на 7 дней','chefAI.week()','calendar')}${action('Из запасов','genPanel()','chef')}${action('Разобрать фото','photoStock()','home')}</div>
-   <div id="aiThread"></div>
-   <form id="aiComposer"><label class="aiContext"><input type="checkbox" id="aiAll" ${includeAll?'checked':''}>Всегда учитывать меню и запасы</label><small id="aiParent"></small><textarea rows="3" maxlength="850" required placeholder="Например, что приготовить из куриного фарша за 20 минут?">${esc(draft)}</textarea>
-   <div class="row"><small>Enter — отправить · Shift + Enter — новая строка</small><button class="primary">${icon('spark')}Спросить</button></div></form>
-   <small>Меню и запасы добавляются по смыслу вопроса. На приветствия отвечает встроенная справка. Проверяйте состав и шаги перед готовкой.</small>
-   </div><aside class="aiSide"><h3>История <small>До 30 запросов</small></h3><div id="aiRecent"></div></aside></div></section>`
+   <div class="aiActions quickAI">${action('Меню на 7 дней','chefAI.week()','calendar')}${action('Из запасов','genPanel()','chef')}${action('Разобрать фото','photoStock()','home')}</div>
+   <div id="aiThread" role="log" aria-label="Сообщения"></div>
+   <form id="aiComposer">
+   <small id="aiParent"></small>
+   <textarea aria-label="Сообщение повару" rows="2" maxlength="850" required placeholder="Что приготовим сегодня?">${esc(draft)}</textarea>
+   <div class="row"><div class="aiModes">${Object.entries(names).map(([v,k])=>`<button type="button" aria-pressed="${mode===v}" data-mode="${v}">${k}</button>`).join('')}</div>
+   <button type="submit" class="primary">${icon('spark')}Отправить</button></div>
+   <label class="aiContext"><input type="checkbox" id="aiAll" ${includeAll?'checked':''}>Всегда учитывать меню и запасы</label></form>
+   <small>Enter — отправить · Shift + Enter — новая строка. Проверяйте состав перед готовкой.</small>
+   </div><aside class="aiSide"><h3>Диалоги <small>30 запросов</small></h3><input id="chatFind" type="search" aria-label="Поиск по истории" placeholder="Найти в истории" value="${esc(filter)}"><div id="aiRecent"></div></aside></div></section>`
  }
+
  function mount(){
   const form=$('#aiComposer'),input=form.querySelector('textarea')
   $('#aiAll').onchange=e=>includeAll=e.target.checked
+  $('#chatFind').oninput=e=>{filter=e.target.value;historyList()}
+  for(const b of form.querySelectorAll('[data-mode]'))b.onclick=()=>{
+   mode=b.dataset.mode
+   for(const t of form.querySelectorAll('[data-mode]'))t.setAttribute('aria-pressed',String(t===b))
+  }
   input.oninput=()=>draft=input.value
   input.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();form.requestSubmit()}}
-  form.onsubmit=async e=>{e.preventDefault();const btn=form.querySelector('button');if(btn.disabled)return;btn.disabled=true;await ask(input.value);btn.disabled=false}
+  form.onsubmit=async e=>{e.preventDefault();const btn=form.querySelector('[type=submit]');if(btn.disabled)return;btn.disabled=true;await ask(input.value);btn.disabled=false}
   streamController?.abort();clearTimeout(timer);load(++ticket)
  }
  let streamController
@@ -102,8 +123,11 @@ const chefAI=(()=>{
   try{
    const x=await api('ai')
    if(t!==ticket||page!==8)return
+   const before=current()
    jobs=x.jobs
    if(!fresh&&!current())selected=jobs[0]?.id||''
+   if(current()?.status==='done'&&['recipe','chat','week','photo','describe','swap'].includes(current().kind)&&(!before||pending(before)||!parent))parent=selected
+   if(parent&&!jobs.some(j=>j.id===parent))parent=''
    $('#aiModel').textContent=x.enabled?x.model+' · '+(jobs.some(pending)?'Можно закрыть вкладку':'Локальная модель'):'Ollama выключена'
    paint()
    if(current()?.status==='running'&&['chat','describe'].includes(current().kind)&&typeof ReadableStream!=='undefined')await stream(current(),t)
@@ -117,31 +141,249 @@ const chefAI=(()=>{
   const m=j.result.metrics
   return `<small class="aiTiming">${j.hits?'Исходный запрос · ':''}Очередь ${Math.max(0,(j.started-j.created)/1000).toFixed(1)} с · Первый текст ${esc(m.first)} с · Загрузка ${esc(m.load)} с · Вход ${esc(m.tokens)} ток. за ${esc(m.prompt)} с · Генерация ${esc(m.generate)} с · ${esc(j.speed)} ток/с</small>`
  }
+ function historyList(){
+  const groups=new Map()
+  jobs.forEach((v,i)=>{
+   const key=v.root||v.id
+   if(!groups.has(key))groups.set(key,[])
+   groups.get(key).push(i)
+  })
+  $('#aiRecent').innerHTML=[...groups.values()].map(ids=>{
+   if(!ids.some(i=>(jobs[i].title+' '+jobs[i].answer).toLowerCase().includes(filter.toLowerCase())))return ''
+   const x=jobs[ids[0]],first=jobs[ids[ids.length-1]]
+   return `<button class="${ids.some(i=>jobs[i].id===selected)?'chosenAI':''}" onclick="chefAI.pick(${ids[0]})"><small>${labels[first.kind]||'CPU'} · ${new Date(x.created).toLocaleDateString('ru',{day:'numeric',month:'short'})}</small><b>${esc(first.title)}</b><small>${status(x)} · ${ids.length} сообщ.</small></button>`
+  }).join('')||'<p>Диалогов пока нет</p>'
+ }
  function paint(){
-  const j=current(),target=$('#aiThread'),prev=target.querySelector('.aiAnswer')
-  const follow=!prev||prev.scrollHeight-prev.scrollTop-prev.clientHeight<45,scroll=prev?.scrollTop||0
-  $('#aiRecent').innerHTML=jobs.map((x,i)=>`<button class="${x===j?'chosenAI':''}" onclick="chefAI.pick(${i})"><small>${labels[x.kind]} · ${new Date(x.created).toLocaleDateString('ru',{day:'numeric',month:'short'})}</small><b>${esc(x.title)}</b><small>${status(x)}</small></button>`).join('')||'<p>Здесь появятся ответы с ваших устройств.</p>'
-  $('#aiParent').textContent=parent?'В контексте предыдущего ответа':''
+  const j=current(),target=$('#aiThread')
+  historyList()
+  const resume=parent&&jobs.find(x=>x.id===parent)
+  $('#aiParent').textContent=resume?'Продолжение · '+resume.title.slice(0,54):''
   if(!j){
-   target.innerHTML=`<div class="aiEmpty">${icon('spark')}<h2>Что будем готовить?</h2><p>Соберу неделю под ваш бюджет, предложу блюдо из запасов или помогу с рецептом.</p></div>`
+   lastPaint=""
+   target.innerHTML=`<div class="aiEmpty">${icon('spark')}<h2>Что будем готовить?</h2><p>Назови продукты, прибор и бюджет. Я предложу рецепт, а «Рацион» рассчитает покупки.</p><button onclick="chefAI.example()">Попробовать пример с фаршем</button></div>`
    return
   }
-  const act={photo:'Проверить продукты',week:'Посмотреть неделю',swap:'Открыть вариант',describe:'Сохранить в карточке',recipe:'Проверить рецепт'}[j.kind]
-  target.innerHTML=`<div class="aiQuestion">${esc(j.title)}</div><div class="aiAnswer"><small>${icon('spark')}${esc(j.model)} · ${status(j)}</small>
-   <div class="aiText">${esc(j.answer||(!j.error?'Подготавливаю ответ…':''))}${pending(j)?'<i></i>':''}</div>
-   ${j.result.metrics?timing(j):''}
-   ${j.error?'<p class="warn">'+esc(j.error)+'</p>':''}</div>
-   <div class="aiActions">${j.status==='done'?(act?'<button class="primary" onclick="chefAI.review()">'+act+'</button>':'')+'<button onclick="chefAI.follow()">Уточнить</button>':''}
-   <button onclick="chefAI.remove()">${pending(j)?'Отменить':'Удалить'}</button></div>`
-  const answer=target.querySelector('.aiAnswer')
-  answer.scrollTop=follow?answer.scrollHeight:scroll
+  const thread=jobs.filter(x=>(x.root||x.id)===(j.root||j.id)).reverse()
+  const key=JSON.stringify([selected,thread.map(v=>[v.id,v.status,v.answer,v.hits])])
+  if(key===lastPaint&&target.childElementCount&&!pending(j))return
+  lastPaint=key
+  const scroll=target.scrollTop,follow=target.dataset.last!==selected||target.scrollHeight-scroll-target.clientHeight<60
+  const opened=[...target.querySelectorAll('details[open]')].map(el=>el.dataset.id).filter(Boolean)
+  const slot=$('#aiSlot')?.value
+  target.dataset.last=selected
+  target.innerHTML=thread.map(v=>{
+   const focus=v===j,ready=v.status==='done',i=jobs.indexOf(v)
+   const act={photo:'Проверить продукты',week:'Посмотреть неделю',swap:'Открыть вариант',describe:'Сохранить в карточке'}[v.kind]
+   const heading=v.status==='waiting'?'Ожидает очереди':v.status==='running'?(v.answer?'Генерация':'Обработка запроса'):v.status==='failed'?'Не завершено':v.model
+   const card=v.kind==='recipe'&&ready&&focus
+   const body=card?recipeCard(v):kitchenChat.markdown(v.answer||(!v.error?'Подготавливаю ответ…':''))
+   return `<div class="aiTurn"><div class="aiQuestion">${esc(v.title)}</div><div class="aiAnswer"><small>${icon('spark')}${esc(heading)} · ${esc(intentLabel[v.intent]||labels[v.kind]||'CPU')}${pending(v)?' · '+status(v):''}</small>
+   <div class="aiText">${body}${pending(v)?'<i></i>':''}</div>
+   ${v.result.metrics?`<details data-id="${v.id}"><summary>Статистика ответа</summary>${timing(v)}</details>`:''}
+   ${v.error?'<p class="warn">'+esc(v.error)+'</p>':''}</div>
+   <div class="aiActions replyActions">
+   ${focus?`${ready&&act?`<button class="primary" onclick="chefAI.review()">${act}</button>`:''}
+   ${ready&&v.kind==='chat'?'<button onclick="chefAI.convert()">В рецепт</button>':''}
+   ${!pending(v)&&['chat','recipe'].includes(v.kind)&&v.model!=='Справка Рациона'?'<button onclick="chefAI.again()">Ещё вариант</button>':''}
+   ${ready?'<button onclick="chefAI.follow()">Уточнить</button>':''}
+   <button onclick="chefAI.remove()">${pending(v)?'Отменить':'Удалить'}</button>`:`<button onclick="chefAI.pick(${i})">Выбрать сообщение</button>`}</div></div>`
+  }).join('')
+  for(const el of target.querySelectorAll('details[data-id]'))el.open=opened.includes(el.dataset.id)
+  if(slot&&$('#aiSlot')&&[...$('#aiSlot').options].some(o=>o.value===slot))$('#aiSlot').value=slot
+  const active=target.querySelectorAll('.aiTurn')[thread.indexOf(j)]
+  target.scrollTop=follow?(pending(j)?target.scrollHeight:active.offsetTop-target.offsetTop):scroll
  }
- function pick(i){streamController?.abort();fresh=i<0;selected=jobs[i]?.id||'';parent='';paint();$('#aiThread').scrollIntoView({block:'nearest'})}
+ function pick(i){
+  streamController?.abort();fresh=i<0;selected=jobs[i]?.id||'';parent=jobs[i]?.status==='done'?selected:''
+  paint();$('#aiThread').scrollIntoView({block:'nearest'})
+ }
  function reset(){pick(-1);draft=$('#aiComposer textarea').value='';$('#aiComposer textarea').focus()}
  function follow(){parent=selected;paint();$('#aiComposer textarea').focus()}
+ function example(){
+  draft=$('#aiComposer textarea').value='У меня есть 500 граммов куриного фарша, сыр и ананасы. Хочу приготовить что-нибудь в аэрогриле на два дня, бюджет на докупку 300 рублей.'
+  $('#aiComposer textarea').focus()
+ }
+ function convert(){
+  const j=current()
+  design('Составь рецепт по ответу. '+j.title.slice(0,500),j)
+ }
+ function again(){
+  const j=current()
+  if(j.kind==='recipe')return design(j.title,j,true)
+  return chat(j.title,j.intent||kitchenChat.intent(j.title),j.parent||'',true)
+ }
  async function remove(){
   try{await api('ai/remove/'+selected,{});parent=selected='';streamController?.abort();clearTimeout(timer);load(++ticket)}catch(e){toast(e.message)}
  }
+
+ function design(title,j=null,redo=false){
+  const from=j?.kind==='recipe'?j.brief:null,parsed=kitchenChat.parse(title)
+  if(j?.kind==='chat'){
+   const suggested=kitchenChat.parse(j.answer)
+   if(!parsed.tool)parsed.tool=suggested.tool
+   for(const k of Object.keys(suggested.rows))if(!Object.hasOwn(parsed.rows,k)&&allowed(k))parsed.rows[k]=usable(k,state)
+  }
+  const h=from?.days?from:parsed
+  const rows=from?.days?from.onhand:parsed.rows
+  const foods=keys.filter(allowed)
+  dialog('Проверим рецепт',`<form id="chefBrief">
+   <textarea rows="3" maxlength="650" required aria-label="Задача повару">${esc(title.slice(0,650))}</textarea>
+   <div class="briefTop"><label>Дней<input name="days" type="number" min="1" max="7" required value="${h.days}"></label>
+   <label>Докупить, ₽<input name="cash" type="number" min="0" max="1000000" placeholder="Без лимита" value="${h.budget??''}"></label>
+   <label>Минут<input name="minutes" type="number" min="1" max="600" required value="${Math.min(parsed.minutes,state.time)}"></label></div>
+   <label>Способ приготовления<select name="tool"><option value="">По моей кухне</option>
+   ${Object.entries(equipment).filter(([k])=>availableTool(k,state)||k===h.tool).map(([k,v])=>`<option value="${k}" ${k===h.tool?'selected':''}>${v}${availableTool(k,state)?'':' · нет в профиле'}</option>`).join('')}</select></label>
+   <h3>Обязательные продукты</h3><small>Проверьте сорт продукта и укажите, сколько есть дома на все дни. Ноль означает, что продукт нужно купить. Удалите лишние строки.</small>
+   <datalist id="chefFoods">${foods.map(k=>`<option value="${esc(k)}"></option>`).join('')}</datalist>
+   <div id="briefRows"></div><button type="button" class="tint" id="moreFood">+ Продукт</button>
+   <p id="briefInfo"></p><small>Выбранные количества заменят остатки в запасах только после подтверждения. Цены и КБЖУ рассчитает «Рацион».</small>
+   <button class="primary">Подтвердить и составить рецепт</button></form>`)
+  const form=$('#chefBrief'),f=form.elements
+  function info(){
+   const tool=f.tool.value
+   $('#briefInfo').textContent=portions(state)*+f.days.value+' порц. · '+state.people+' чел.'+(tool&&!availableTool(tool,state)?' · Прибор будет добавлен в «Мою кухню» после подтверждения.':'')
+  }
+  function line(k='',q=0){
+   if($('#briefRows').children.length>=16)return toast('До 16 основных продуктов')
+   const el=document.createElement('div')
+   el.className='briefLine'
+   el.innerHTML=`<input list="chefFoods" placeholder="Название" aria-label="Продукт" value="${esc(k)}"><input type="number" min="0" max="100000" required value="${esc(q)}" aria-label="Дома"><small></small><button type="button" aria-label="Убрать">×</button>`
+   $('#briefRows').appendChild(el)
+   const [name,qty,unit,del]=el.children
+   const refresh=()=>{unit.textContent=allowed(name.value)?unitName(name.value):'!'}
+   name.oninput=()=>{refresh();qty.value=allowed(name.value)?usable(name.value,state):0}
+   del.onclick=()=>el.remove()
+   refresh()
+  }
+  for(const [k,q] of Object.entries(rows).slice(0,16))line(k,q)
+  $('#moreFood').onclick=()=>line()
+  form.oninput=info;info()
+  form.onsubmit=async ev=>{
+   ev.preventDefault()
+   const onhand={},stock={...state.stock},days=+f.days.value,tool=f.tool.value,minutes=+f.minutes.value
+   const servings=days*portions(state),required=[],changed=[]
+   if(minutes>state.time)return toast('В профиле установлен лимит '+state.time+' мин')
+   for(const row of form.querySelectorAll('.briefLine')){
+    const k=row.children[0].value.trim(),q=+row.children[1].value
+    if(!k)continue
+    if(!allowed(k)||required.includes(k))return toast('Проверьте название, повторы и исключения — '+k)
+    if(q!==usable(k,state)){
+     if(state.lots?.[k]?.length||(state.stock[k]&&!usable(k,state)))return toast('Измените партии в запасах — '+k)
+     stock[k]=q;changed.push(k+' → '+amount(k,q))
+    }
+    onhand[k]=q;required.push(k)
+   }
+   const budget=f.cash.value===''?null:+f.cash.value
+   const extra=tool&&!availableTool(tool,state)
+   const gear=Object.keys(equipment).filter(k=>availableTool(k,state)||k===tool)
+   const choices=[...new Set([...required,...stocks().slice(0,12),'Соль','Чеснок','Чёрный перец','Масло растительное','Лук','Рис','Яйца','Молоко','Сливки','Помидоры','Мука','Картофель','Куриная грудка','Овсянка','Творог','Гречка','Морковь','Сметана','Зелень'])].filter(allowed)
+   const foods={}
+   for(const k of choices){
+    const qty=onhand[k]??usable(k,state),limit=k==='Яйца'?6:600
+    const cap=Math.floor(Math.floor(qty/days)/portions(state))
+    if(!required.includes(k)&&budget!=null&&cap<=0&&bill(state,{[k]:Math.ceil(portions(state))*days}).cost>budget)continue
+    if(required.includes(k)&&qty&&cap>0)foods[k]=Math.min(cap,limit)
+    else if(budget===0&&cap<=0){if(required.includes(k))return toast('Нет запаса для нулевого бюджета — '+k)}
+    else foods[k]=budget===0?Math.min(limit,cap):limit
+   }
+   if(!Object.keys(foods).length)return toast('Добавьте запасы или разрешите докупку.')
+   if(extra)changed.push('Добавить прибор «'+equipment[tool]+'»')
+   if(changed.length&&!confirm('Сохранить в профиле?\n'+changed.join('\n')))return
+   if(changed.length){
+    change({...state,stock,...(extra?{gear,noOven:!gear.includes('oven')}:{})})
+    if(!await account.flush())return toast('Сначала завершите синхронизацию')
+   }
+   const question=f[0].value.trim()
+   const ctx=[kitchenChat.taste(),'Единицы по умолчанию г. Яйца в штуках, молоко и сливки в мл.',
+    'Техника '+(tool?[tool]:gear).map(k=>k+'='+equipment[k]).join(', '),'Дома '+JSON.stringify(onhand),
+    'Лимит докупки '+(budget??'не задан')].join('\n')
+   const btn=form.querySelector('.primary');btn.disabled=true
+   try{await send({kind:'recipe',style:mode,intent:'recipe',title:question,context:ctx,
+     parent:redo?(j?.parent||''):(j?.id||parent),regenerate:redo,
+     brief:{days,budget,onhand,required,tool,servings},draft:{question,foods,gear:tool?[tool]:gear,minutes}})}
+   finally{btn.disabled=false}
+  }
+ }
+ function costCard(j){
+  const r=j.result,h=j.brief||{},days=h.days||1
+  if(!r.items||!Object.keys(r.items).every(allowed)||!r.tools.every(k=>Object.hasOwn(equipment,k)&&availableTool(k,state))||r.time>state.time)return null
+  const d={name:r.name,items:r.items,time:r.time,steps:r.steps,tools:r.tools,breakfast:r.breakfast,type:Math.max(...Object.keys(r.items).map(foodDiet))}
+  calculate(d,state)
+  const list={}
+  for(let i=0;i<days;i++)add(list,d,portions(state))
+  const b=bill(state,list),over=h.budget!=null&&b.cost>h.budget
+  return {d,days,list,b,over}
+ }
+ function slots(c){
+  const ids=[]
+  for(let i=0;i<state.plan.length;i++){
+   if((i%3===0)!==c.d.breakfast)continue
+   const span=Array.from({length:c.days},(_,n)=>i+n*3)
+   if(span.every(k=>{
+    const limit=[0,6].includes(atDay(state.start,Math.floor(k/3)).getDay())?state.weekendLimit:state.weekLimit
+    return k<state.plan.length&&!state.locked.includes(k)&&!state.made.includes(k)&&!state.skips.includes(k)&&(!limit||c.d.time<=limit)&&group(k,state).every(x=>span.includes(x))
+   }))ids.push({i,span})
+  }
+  return ids
+ }
+ function recipeCard(j){
+  const c=costCard(j)
+  if(!c)return '<p class="warn">Техника, время или ограничения изменились. Пересоберите рецепт.</p>'
+  const {d,days,list,b,over}=c
+  const open=slots(c)
+  return `<article class="dishAI"><div class="dishHead"><div><small>${d.tools.map(k=>equipment[k]).join(' · ')} · ${d.time} мин</small><h3>${esc(d.name)}</h3></div><b>${days} дн. · ${portions(state)*days} порц.</b></div>
+   ${state.cal?`<div class="macroAI">${[d.kcal+' ккал',...d.macros.map((x,i)=>['Б','Ж','У'][i]+' '+Math.round(x)+' г')].map(t=>`<span>${t}</span>`).join('')}<small>на порцию</small></div>`:''}
+   <h4>На все порции</h4>
+   ${Object.entries(list).map(([k,q])=>`<div class="lineAI"><span>${esc(k)} · ${amount(k,q)}<small>В запасах ${amount(k,usable(k,state))}</small></span><b>${b.buy[k]?`+ ${amount(k,b.buy[k])} · ${rub(rate(k,state)*b.buy[k])}<small>${source(k,state.store)===3?'Оценка':source(k,state.store)===2?'Своя цена':'Каталог'}</small>`:'Есть дома'}</b></div>`).join('')}
+   <p class="${over?'warn':''}"><b>Докупить ≈ ${rub(b.cost)}${j.brief?.budget!=null?' из '+rub(j.brief.budget):''}</b>${over?' · превышение '+rub(b.cost-j.brief.budget):''}</p>
+   <small>${stores[state.store]} · ${state.pack?'целые упаковки':'по весу'} · отдельно от других блюд плана. Расчёт обновляется по текущим запасам.</small>
+   <details><summary>Приготовление · ${d.steps.length} шагов</summary><ol>${d.steps.map(t=>`<li>${esc(t)}</li>`).join('')}</ol></details>
+   <small>Проверьте состав и шаги перед готовкой. В плане выбранные блюда будут заменены.</small>
+   ${open.length?`<select aria-label="Заменить в плане" id="aiSlot">${open.map(({i,span})=>`<option value="${i}">${meals[i%3]} · ${span.map(short).join(' / ')} · ${esc(dishes[state.plan[i]].name)}</option>`).join('')}</select>`:'<small>Нет свободного блока дней. Проверьте закрепления, режим готовки и период.</small>'}
+   <div class="aiActions">${open.length?'<button class="primary" onclick="chefAI.planDish()">В меню</button>':''}
+   ${!state.aiBasket?.[j.id]?'<button onclick="chefAI.basket()">В покупки</button>':'<button onclick="go(1)">Уже в покупках</button>'}
+   <button onclick="chefAI.review()">Изменить рецепт</button></div></article>`
+ }
+ function basket(){
+  const j=current(),c=costCard(j)
+  if(!c||state.aiBasket?.[j.id])return
+  if(state.plan.some(id=>dishes[id]?.fromAI===j.id))return toast('Продукты уже учтены в меню')
+  if(c.over&&!confirm('Докупка выше лимита. Всё равно добавить?'))return
+  const next={...state,aiBasket:{...state.aiBasket,[j.id]:{name:escapeText(c.d.name),list:c.list}}}
+  const a=bill(state),b=bill(next)
+  if(b.cost<=a.cost&&!Object.keys(b.buy).some(k=>b.buy[k]>(a.buy[k]||0)))return toast('Дополнительно покупать ничего не нужно')
+  remember();change(next);go(1);toast('Список обновлён с учётом запасов',true)
+ }
+ function planDish(){
+  const j=current(),c=costCard(j)
+  if(!c)return
+  const opt=slots(c).find(x=>x.i===+$('#aiSlot').value)
+  if(!opt)return toast('План изменился')
+  const s={...state,plan:state.plan.slice(),custom:state.custom.slice(),aiBasket:{...state.aiBasket}}
+  delete s.aiBasket[j.id]
+  const found=dishes.find(d=>d.fromAI===j.id)
+  const d=found||{...c.d,id:dishes.length,name:escapeText(c.d.name),steps:c.d.steps.map(escapeText),recipe:escapeText(c.d.steps.join(' ')),fromAI:j.id}
+  if(found&&state.banned.includes(found.id))return toast('Рецепт в исключениях')
+  if(opt.span.every(k=>s.plan[k]===d.id))return toast('Уже в меню')
+  if(!found)dishes.push(d)
+  let sum
+  try{
+   for(const k of opt.span)s.plan[k]=d.id
+   sum=bill(s).cost
+  }finally{if(!found)dishes.pop()}
+  if((sum>s.budget||c.over)&&!confirm('Лимит превышен. Стоимость покупок плана '+rub(sum)+'. Заменить блюда?'))return
+  if(!found){dishes.push(d);s.custom.push(d)}
+  s.history=[snapshot(state),...state.history].slice(0,35)
+  change(s);day=Math.floor(opt.i/3);whole=false;go(0);toast('Рецепт сохранён. Предыдущий план в истории')
+ }
+ function shopping(){
+  return Object.entries(state.aiBasket||{}).map(([id,v])=>/^[a-f0-9]{24}$/.test(id)?`<div class="rxLine"><span>Из чата · ${esc(v.name)}</span><button onclick="chefAI.drop('${id}')">Убрать</button></div>`:'').join('')
+ }
+ function drop(id){
+  const aiBasket={...state.aiBasket};delete aiBasket[id];remember();change({...state,aiBasket});toast('Дополнительные продукты убраны',true)
+ }
+
  async function week(){
   if(!await account.flush())return toast('Сначала завершите синхронизацию')
   const offers={}
@@ -160,7 +402,7 @@ const chefAI=(()=>{
    const title=e.target.elements[0].value,picked=list.filter((_,i)=>e.target.elements[i+1].checked)
    if(!picked.length)return toast('Выберите продукты')
    const gear=Object.keys(equipment).filter(k=>availableTool(k,state))
-   send({kind:'recipe',title,context:JSON.stringify({единицы:picked.map(k=>k+' '+unitName(k)),техника:gear.map(k=>k+' '+equipment[k])}),
+   send({kind:'recipe',style:mode,title,context:kitchenChat.taste()+JSON.stringify({единицы:picked.map(k=>k+' '+unitName(k)),техника:gear.map(k=>k+' '+equipment[k])}),
     draft:{question:title,foods:Object.fromEntries(picked.map(k=>[k,Math.floor(usable(k,state))])),gear,minutes:state.time}})
   }
  }
@@ -188,6 +430,7 @@ const chefAI=(()=>{
   if(j.kind==='week')return preview(r)
   if(j.kind==='photo')return photoReview(r.items)
   if(j.kind==='recipe'){
+   if(j.brief?.days&&costCard(j))return newRecipe(r,true)
    if(!Object.entries(r.items).every(([k,n])=>allowed(k)&&usable(k,state)>=n)||!r.tools.every(k=>availableTool(k,state))||r.time>state.time)return toast('Проверьте запасы и технику и повторите запрос')
    return newRecipe(r,true)
   }
@@ -250,22 +493,23 @@ const chefAI=(()=>{
     const x=await api('admin/ai')
     if(!el.isConnected)return
     if(!el.querySelector('select')){
-     el.innerHTML=`<div id="aiMetrics"></div><label>Установленные модели<select>${x.models.map(k=>`<option ${k===x.model?'selected':''}>${esc(k)}</option>`).join('')}</select></label><div class="aiActions">${['Для текста','Для фото','Прогреть','Выгрузить'].map(t=>`<button>${t}</button>`).join('')}</div><small>Выгрузка освобождает память. Файлы остаются на диске.</small>`
+     el.innerHTML=`<div id="aiMetrics"></div><label>Установленные модели<select>${x.models.map(k=>`<option ${k===x.model?'selected':''}>${esc(k)}</option>`).join('')}</select></label><div class="aiActions">${['Для текста','Для фото','Прогреть','Выгрузить','Подобрать потоки CPU','Сбросить потоки'].map(t=>`<button>${t}</button>`).join('')}</div><small>Выгрузка освобождает память. Файлы остаются на диске.</small>`
      el.querySelectorAll('button').forEach((b,i)=>b.onclick=async()=>{
       b.disabled=true
       try{
-       const r=await api('admin/ai',{mode:['select','vision','warm','unload'][i],model:el.querySelector('select').value})
-       if(r.id){selected=r.id;modal.close();go(8)}
-       else{toast('Модель выбрана. Обновите страницу для синхронизации настроек.');clearTimeout(watch);update()}
+       if(i===4&&!confirm('Запустить тест на выбранной модели? Несколько минут высокой нагрузки, другие запросы в это время ждут. Самый быстрый режим будет сохранён автоматически.'))return
+       const r=await api('admin/ai',{mode:['select','vision','warm','unload','tune','auto'][i],model:el.querySelector('select').value})
+       if(r.id){fresh=false;selected=r.id;modal.close();go(8)}
+       else{toast('Настройки изменены. Обновите страницу для синхронизации настроек.');clearTimeout(watch);update()}
       }catch(e){toast(e.message)}finally{b.disabled=false}
      })
     }
     el.querySelector('#aiMetrics').innerHTML=`<div class="grid3"><div class="metric3"><small>В работе и очереди</small>${x.count}</div><div class="metric3"><small>Токенов/с</small>${x.speed||'—'}</div><div class="metric3"><small>Нагрузка · 1 мин</small>${x.load??'—'}</div></div>
-     <p>Текст · ${esc(x.model)}<br>Фото · ${esc(x.vision)}</p><p>${x.loaded.map(v=>esc(v.name)+' · '+(v.size/1073741824).toFixed(2)+' ГБ · GPU '+(v.size_vram/1073741824).toFixed(2)+' ГБ').join('<br>')||'В памяти нет моделей'}</p><small>Прогрев при старте · ${esc(x.boot?.[1]||({waiting:'ожидает',running:'в процессе',done:'готово',failed:'ошибка'})[x.boot?.[0]]||'—')}</small>`
+     ${kitchenChat.chart(x)}<p>Текст · ${esc(x.model)}<br>Фото · ${esc(x.vision)}</p><p>${x.loaded.map(v=>esc(v.name)+' · '+(v.size/1073741824).toFixed(2)+' ГБ · GPU '+(v.size_vram/1073741824).toFixed(2)+' ГБ').join('<br>')||'В памяти нет моделей'}</p><small>Прогрев при старте · ${esc(x.boot?.[1]||({waiting:'ожидает',running:'в процессе',done:'готово',failed:'ошибка'})[x.boot?.[0]]||'—')}</small>`
    }catch(e){el.textContent=e.message}
    if(el.isConnected&&modal.open)watch=setTimeout(update,6000)
   }
   update()
  }
- return {chatContext,page:pageView,mount,ask,send,week,fridge,tools,dish,review,pick,reset,follow,remove,monitor}
+ return {example,convert,again,recipeCard,costCard,slots,planDish,basket,shopping,drop,chatContext,page:pageView,mount,ask,send,week,fridge,tools,dish,review,pick,reset,follow,remove,monitor}
 })()

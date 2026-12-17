@@ -70,7 +70,7 @@ function shopping(){
  <div class="rxTrio rxShops">${stores.map((t,j)=>`<button class="rxBox rxStore" aria-pressed="${i===j}" onclick="change({...state,store:${j}})"><span class="rxBrand"><i>${['5','М','Л'][j]}</i>${t}<span class="rxRadio">${i===j?icon('check'):''}</span></span><b>${rub(bill(state,needs(state),j).cost)}</b><small>Цены магазинов · ${coverage(items,j)} из ${n}</small></button>`).join('')}</div>
  <div class="rxBar"><div class="rxHint">${icon('bag')}${loading?'Обновляем цены…':state.city==='omsk'?(available().length+moreRows[i].length).toLocaleString('ru')+' позиций · '+stores[i]+(refreshMiss?' · часть данных недоступна':''):'Для города доступны только акции'}</div>
  <div class="rxActions">${state.city==='omsk'?`<button onclick="browse()">${icon('search')}Каталог цен</button>`:''}<button class="tint" onclick="compareStores()">${icon('chart')}Сравнить корзины</button><button onclick="basketTools()">${icon('sliders')}Ещё</button></div></div>
- <div class="rxGrid rxShopping">
+ ${typeof chefAI==='undefined'?'':chefAI.shopping()}<div class="rxGrid rxShopping">
  <div class="rxStack"><section class="rxBox rxItems">
  <div class="rxLine rxFilters"><div class="rxTabs">${['Все','Осталось','Оценки'].map((t,j)=>`<button aria-pressed="${filterBuy===j}" onclick="filterBuy=${j};render()">${t} <b>${[n,n-done,buckets[3].length][j]}</b></button>`).join('')}</div><label class="rxSearch">${icon('search')}<input id="shopSearch" aria-label="Найти продукт" type="search" placeholder="Найти продукт" oninput="shopQuery=this.value;refreshList()"></label></div>
  <div id="groceries">${groupedList()}</div>

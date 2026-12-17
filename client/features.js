@@ -2,7 +2,7 @@ let shared=null, lastHome=0
 Object.assign(paths,{dashboard:'M3 3h7v7H3zM14 3h7v10h-7zM3 14h7v7H3zM14 17h7v4h-7z',family:'M14 21v-2a6 6 0 0 0-12 0v2M12 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M16 4q6 3 0 7m1 3q5 1 5 7'})
 tabs.push('Главная','Семья','ИИ-помощник')
 Object.assign(state,{monthLimit:25000,reserve:{},opened:{},notes:{},hiddenWidgets:[],weight:{},weekLimit:0,weekendLimit:0,...structuredClone(state)})
-$('#logo').innerHTML+= '<span id="vTag">3.1.1</span>'
+$('#logo').innerHTML+= '<span id="vTag">3.2</span>'
 $('#logo').onclick=()=>go(6)
 function toolsPanel(){
  dialog('Главная страница',`<p class="sub">Отметьте виджеты для главного экрана</p>${[['cal','Питание'],['cash','Бюджет месяца'],['stock','Запасы']].map(([k,v])=>`<label class="line2"><input type="checkbox" ${state.hiddenWidgets.includes(k)?'':'checked'} onchange="toggle('hiddenWidgets','${k}')">${v}</label>`).join('')}<button class="primary" onclick="modal.close();go(6)">На главную</button>`)

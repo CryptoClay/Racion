@@ -17,7 +17,7 @@ from fastapi import Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from PIL import Image, ImageOps
 from pydantic import BaseModel, Field
-from src import studio
+from src import studio, chef
 from src.accounts import auth
 from storage import now, tx
 
@@ -35,12 +35,16 @@ class Task(BaseModel):
     draft: studio.Draft | None = None
     options: list[str] = Field(default_factory=list, max_length=30)
     offers: dict[str, tuple[float, float]] = Field(default_factory=dict, max_length=1600)
+    style: Literal['short','normal','long'] = 'normal'
+    intent: Literal['','name','cook','recipe','question','replace','plan','help'] = ''
+    regenerate: bool = False
+    brief: chef.Brief | None = None
     parent: str = Field(default='', max_length=40)
     dish: int = Field(default=-1, ge=-1, le=100000)
 
 
 class Control(BaseModel):
-    mode: Literal['warm', 'unload', 'select', 'vision']
+    mode: Literal['warm', 'unload', 'select', 'vision', 'tune', 'auto']
     model: str = Field(min_length=1, max_length=100)
 
 
@@ -55,6 +59,7 @@ def setup():
         body TEXT, cachekey TEXT, status TEXT, created BIGINT, pulse BIGINT,
         started BIGINT DEFAULT 0, answer TEXT DEFAULT '', result TEXT DEFAULT '{}',
         error TEXT DEFAULT '', speed REAL DEFAULT 0, hits INTEGER DEFAULT 0)""")
+        chef.schema(q)
         q('CREATE INDEX IF NOT EXISTS ai_flow ON ai_queue(status,created)')
         q('CREATE INDEX IF NOT EXISTS ai_users ON ai_queue(owner,created)')
 
@@ -101,6 +106,7 @@ def enqueue(owner, kind, title, payload, model=None):
         uid = secrets.token_hex(12)
         q("""INSERT INTO ai_queue(id,owner,kind,title,model,body,cachekey,status,created,pulse)
           VALUES(?,?,?,?,?,?,?,'waiting',?,?)""", uid, owner, kind, title, model, dump(payload), key, stamp, stamp)
+        chef.link(q,uid,owner,payload)
         if help_only:
             answer = ('Привет! Могу составить меню на неделю, придумать блюдо из запасов, '
                       'разобрать фото продуктов или подобрать замену ингредиенту. '
@@ -108,6 +114,7 @@ def enqueue(owner, kind, title, payload, model=None):
             q("UPDATE ai_queue SET status='done', started=?, answer=? WHERE id=?",stamp,answer,uid)
         q(f"""DELETE FROM ai_queue WHERE owner=? AND NOT ({ACTIVE}) AND id NOT IN
            (SELECT id FROM ai_queue WHERE owner=? ORDER BY created DESC LIMIT 30)""", owner, owner)
+        q("DELETE FROM ai_turns WHERE NOT EXISTS (SELECT 1 FROM ai_queue a WHERE a.id=ai_turns.id)")
         return dict(id=uid, cached=False)
 
 
@@ -126,10 +133,14 @@ def claim():
 
 def report(uid, stamp, text, status='running', result=None, error='', speed=0):
     with tx(True) as q:
-        return q("""UPDATE ai_queue SET pulse=?,answer=?,status=?,result=?,error=?,speed=?,
+        changed=q("""UPDATE ai_queue SET pulse=?,answer=?,status=?,result=?,error=?,speed=?,
               body=CASE WHEN ?='running' THEN body ELSE '{}' END
               WHERE id=? AND started=? AND status='running'""",
                  now(), text, status, dump(result or {}), error, speed, status, uid, stamp).rowcount
+        if changed and status=='done':
+            model,kind=q("SELECT model,kind FROM ai_queue WHERE id=?",uid).fetchone()
+            chef.finish(q,uid,model,kind,stamp,speed,result or {})
+        return changed
 
 
 def plans_input(owner, data):
@@ -165,6 +176,8 @@ def question(kind, title, d):
         fields['items'] = dict(type="object", properties={k:dict(type="integer", minimum=1, maximum=5000)
                                 for k in names}, additionalProperties=False, minProperties=1)
         fields['tools']['items']['enum'] = draft['gear']
+        if d.get('brief'):
+            return chef.recipe_request(d,schema)
         return ('Рецепт на 1 порцию. JSON name, items (название: целое количество), time в минутах, '
                 'breakfast boolean, steps (5 подробных шагов), tools (коды приборов). '
                 'Бери только из запасов, не превышай остатки и время. ' + dump(draft) + d['context'], schema)
@@ -177,7 +190,11 @@ def question(kind, title, d):
                 d['context']+dump(dict(enumerate(d['options'],1))), selection(len(d['options'])))
     if kind == 'describe':
         return ('Опиши вкус и подачу в 2 предложениях. Не добавляй ингредиенты. '+title+d['context'], None)
-    return ('Контекст кухни: '+d['context']+'\n'+d.get('previous','')+'\nВопрос: '+title, None)
+    hint={'name':'Предложи 5 выразительных названий, каждое с идеей. Не ограничивайся названием ингредиента.',
+          'replace':'Подбери замены с пропорцией и объясни изменение вкуса.',
+          'plan':'Предложи план. Уточни, что недельный расчёт доступен через кнопку меню.',
+          'cook':'Дай состав и пошаговое приготовление.'}.get(d.get('intent'),'')
+    return (hint+' Контекст кухни: '+d['context']+'\n'+d.get('previous','')+'\nВопрос: '+title, None)
 
 
 def selection(n):
@@ -194,6 +211,11 @@ def structured(kind, text, d):
             or not set(r.tools) <= set(b['gear']) or r.time > b['minutes']
             or any(not s.strip() or len(s)>1000 or re.search('[<>&]',s) for s in [r.name,*r.steps])):
             raise Invalid('Рецепт не прошёл проверку состава, техники или времени. Уточните запрос.')
+        if h:=d.get('brief'):
+            if not set(h['required'])<=set(r.items) or (h['tool'] and set(r.tools)!={h['tool']}):
+                raise Invalid('Модель упустила продукт или прибор. Повторите генерацию.')
+            if len(r.steps)<{'short':3,'normal':5,'long':7}[d['style']]:
+                raise Invalid('Недостаточно шагов. Повторите генерацию.')
         return r.name, r.model_dump()
     if kind == 'photo':
         names = [s.strip()[:70] for s in value['items'][:25] if isinstance(s,str) and s.strip()]
@@ -215,6 +237,10 @@ def structured(kind, text, d):
 async def execute(row, live):
     uid, owner, kind, title, model, body, stamp = row
     d = json.loads(body)
+    if kind=='tune':
+        return await chef.calibrate(base(),model,live)
+    threads=await asyncio.to_thread(chef.threads,model)
+    style,limit=chef.STYLE[d.get('style','normal')]
     req = dict(model=model, stream=True, keep_alive='30m')
     schema = None
     if kind in ('warm','unload'):
@@ -233,9 +259,15 @@ async def execute(row, live):
             req['format'] = schema
         if kind=='photo':
             req['images'] = [d['image']]
-        req.update(system='Ты кулинарный помощник «Рацион». Отвечай кратко на русском языке. Учитывай исключения.',
+        req.update(system=(chef.SYSTEM+style if kind=='chat' else 'Ты шеф-повар. Отвечай по-русски. Учитывай ограничения.'),
                    prompt=prompt, options=dict(num_ctx=4096,temperature=.25,
-                   num_predict={'recipe':1150,'describe':180,'chat':900}.get(kind,350)))
+                   num_predict={'recipe':1150,'describe':180,'chat':limit}.get(kind,350)))
+    if threads:
+        req.setdefault('options',{})['num_thread']=threads
+    if d.get('variant'):
+        req['options'].update(seed=d['variant'],temperature=.68)
+    if schema and kind!='week':
+        live[0]={'photo':'Распознаю продукты…','recipe':'Составляю рецепт…','swap':'Сравниваю замены…'}.get(kind,'Обработка…')
     text = ''
     first = None
     start = time.monotonic()
@@ -251,6 +283,8 @@ async def execute(row, live):
                 text += part.get('response','')
                 if first is None and text.strip():
                     first = round(time.monotonic()-start,2)
+                if schema and kind=='recipe' and text:
+                    live[0]='Описываю приготовление…' if '"steps"' in text else 'Подбираю пропорции…'
                 if not schema:
                     live[0] = text
                 if part.get('done'):
@@ -267,8 +301,8 @@ async def execute(row, live):
         raise Invalid('Пустой ответ модели.')
     elif part.get('done_reason')=='length':
         text += '\n\nДостигнут лимит ответа. Можно попросить продолжение.'
-    if kind=='chat':
-        result['metrics'] = dict(first=first, tokens=part.get('prompt_eval_count'),
+    if kind=='chat' or (kind=='recipe' and d.get('brief')):
+        result['metrics'] = dict(first=first,threads=threads, tokens=part.get('prompt_eval_count'),
             load=round((part.get('load_duration') or 0)/1e9,2),
             prompt=round((part.get('prompt_eval_duration') or 0)/1e9,2),
             generate=round((part.get('eval_duration') or 0)/1e9,2))
@@ -360,9 +394,13 @@ def history(owner):
         queue = [r[0] for r in q(f"SELECT id FROM ai_queue WHERE {ACTIVE} ORDER BY created,id")]
         fields = 'id,kind,title,model,status,created,started,answer,error,speed,hits,result'
         jobs=[]
-        for row in q(f"SELECT {fields} FROM ai_queue WHERE owner=? ORDER BY created DESC LIMIT 30",owner):
+        for row in q("SELECT "+','.join('a.'+k for k in fields.split(','))+
+                     ",t.root,t.parent,t.style,t.intent,t.brief FROM ai_queue a LEFT JOIN ai_turns t ON a.id=t.id "
+                     "WHERE a.owner=? ORDER BY a.created DESC LIMIT 30",owner):
             item=dict(zip(fields.split(','),row))
-            item.update(result=json.loads(item['result']),position=queue.index(row[0])+1 if row[0] in queue else 0)
+            item.update(root=row[-5] or row[0],parent=row[-4] or '',style=row[-3] or 'normal',
+                        intent=row[-2] or '',brief=json.loads(row[-1] or '{}'),
+                        result=json.loads(item['result']),position=queue.index(row[0])+1 if row[0] in queue else 0)
             jobs.append(item)
         return jobs
 
@@ -428,12 +466,14 @@ def routes(app):
 
     @app.post('/api/ai')
     def send(b:Task,user=Depends(auth)):
-        d=dict(context=b.context,dish=b.dish)
-        if b.kind=='chat' and b.parent:
-            parent=next((x for x in history(user) if x['id']==b.parent and x['status']=='done'),None)
-            if not parent:
-                raise HTTPException(422,'Ответ отсутствует')
-            d['previous']=parent['title']+'\n'+parent['answer'][-1800:]
+        chef.validate(b)
+        d=dict(context=b.context,dish=b.dish,style=b.style,intent=b.intent,parent=b.parent)
+        if b.parent:
+            d['previous']=chef.parent_context(user,b.parent)
+        if b.regenerate:
+            d['variant']=secrets.randbelow(2147483646)+1
+        if b.brief:
+            d['brief']=b.brief.model_dump()
         if b.kind=='week':
             d['offers']=b.offers
         if b.kind=='recipe':
@@ -459,6 +499,7 @@ def routes(app):
     def remove(uid:str,user=Depends(auth)):
         with tx(True) as q:
             q("DELETE FROM ai_queue WHERE id=? AND owner=?",uid,user)
+            q("DELETE FROM ai_turns WHERE id=? AND NOT EXISTS (SELECT 1 FROM ai_queue WHERE id=?)",uid,uid)
         return {'ok':True}
 
     @app.get('/api/admin/ai')
@@ -469,7 +510,8 @@ def routes(app):
             speed=q("SELECT speed FROM ai_queue WHERE speed>0 ORDER BY pulse DESC LIMIT 1").fetchone()
             vision=vision_model(q)
             boot=q("SELECT status,error FROM ai_queue WHERE owner='@boot' ORDER BY created DESC LIMIT 1").fetchone()
-        return dict(models=models,loaded=loaded,count=count,speed=speed[0] if speed else 0,
+            performance=chef.monitor(q,studio.model())
+        return dict(**performance,threads=chef.threads(studio.model()),models=models,loaded=loaded,count=count,speed=speed[0] if speed else 0,
                     load=round(os.getloadavg()[0],2) if hasattr(os,'getloadavg') else None,
                     model=studio.model(),vision=vision,boot=boot)
 
@@ -478,6 +520,12 @@ def routes(app):
         models,_=await inspect()
         if b.model not in models or not re.fullmatch(r'[\w.:\-/]{1,100}',b.model):
             raise HTTPException(422,'Выберите установленную модель')
+        if b.mode=='tune':
+            return enqueue(user,'tune','Подбор потоков CPU',dict(test=secrets.token_hex(8)),b.model)
+        if b.mode=='auto':
+            with tx(True) as q:
+                q('DELETE FROM studio WHERE k=?','cpu:'+b.model)
+            return dict(ok=True)
         if b.mode in ('warm','unload'):
             return enqueue(user,b.mode,'Прогрев' if b.mode=='warm' else 'Выгрузка',{},b.model)
         with tx(True) as q:

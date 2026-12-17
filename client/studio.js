@@ -226,7 +226,7 @@ async function adminPanel(){
  <form id="sources3"><label>Модель Ollama<input name="model" maxlength="80" value="${escapeText(x.model)}"></label>
  <label class="flex"><input type="checkbox" name="omsk" ${s.omsk!==false?'checked':''}>Каталог Омска</label><label class="flex"><input type="checkbox" name="catalog" ${s.catalog!==false?'checked':''}>Акции</label><button class="primary">Сохранить настройки</button></form>
  <h3>Ошибки загрузки</h3>${x.errors.map(([k,t,msg])=>`<small>${escapeText(k)} · ${new Date(t).toLocaleString('ru')} · ${escapeText(msg)}</small>`).join('')||'Нет записей'}
- <h3>Обновления</h3><p>3.1 · ИИ-помощник, очередь, меню и распознавание фото</p><p>3.0 · Партии, свои продукты, заготовки, приглашения и офлайн-копия</p><p>2.2 · Моя кухня и соусы</p><p>2.1 · Аккаунты и синхронизация</p>`)
+ <h3>Обновления</h3><p>3.2 · Диалоги, карточки блюд, покупки и настройка CPU</p><p>3.1 · ИИ-помощник, очередь, меню и распознавание фото</p><p>3.0 · Партии, свои продукты, заготовки, приглашения и офлайн-копия</p><p>2.2 · Моя кухня и соусы</p><p>2.1 · Аккаунты и синхронизация</p>`)
  $('#editFood').onsubmit=e=>{e.preventDefault();const i=keys.indexOf(e.target.elements[0].value);if(i>=0&&unitName(keys[i])==='г'&&!state.goods?.[keys[i]])goodsPanel(i,'',true);else toast('Выберите продукт из списка')}
  $('#sources3').onsubmit=e=>{e.preventDefault();const a=e.target.elements;publish3('settings','config',{model:a.model.value,omsk:a.omsk.checked,catalog:a.catalog.checked})}
  $('#editDish').onsubmit=e=>{

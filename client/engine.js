@@ -79,6 +79,9 @@ function usable(k,s){
 }
 function needs(s){
  const list=sauceNeeds(s);
+ for(const item of Object.values(s.aiBasket||{}))for(const [k,q] of Object.entries(item.list||{})){
+  if(keys.includes(k)&&Number.isSafeInteger(q)&&q>0)list[k]=(list[k]||0)+q
+ }
  s.plan.forEach((id,i)=>{if(!s.skips?.includes(i)&&!s.made?.includes(i))add(list,dishes[id],portions(s))});
  for(const id of Object.values(s.extras||{}))if(dishes[id])add(list,dishes[id],portions(s));
  for(const [k,q] of Object.entries(s.reserve||{}))list[k]=(list[k]||0)+q;

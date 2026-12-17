@@ -16,7 +16,7 @@ class TestApp(unittest.TestCase):
         self.assertEqual(TestClient(app).get('/api/home').status_code,401)
         self.assertEqual(TestClient(app).get('/api/sync').status_code,401)
         self.assertEqual(self.api.get('/health').json()['recipes'],3115)
-        self.assertIn('Рацион 3.1',self.api.get('/').text)
+        self.assertIn('Рацион 3.2',self.api.get('/').text)
         self.assertIn(self.api.get('/api/ask').status_code,(404,405))
         self.assertEqual(self.api.post('/api/ask',json={'question':'test','menu':''}).status_code,503)
     def test_copies(self):
@@ -154,6 +154,9 @@ class TestAssistant(unittest.TestCase):
             if req.url.path in ('/api/tags','/api/ps'):
                 return httpx.Response(200,json={'models':[dict(name='gemma3:4b',size=3000)]})
             self.calls.append(json.loads(req.content))
+            if self.calls[-1].get('stream') is False and 'num_thread' in self.calls[-1].get('options',{}):
+                n=self.calls[-1]['options']['num_thread']
+                return httpx.Response(200,json=dict(eval_count=48,eval_duration={4:6,6:4,8:5}[n]*10**9))
             lines=[dict(response=self.answer[:2]),dict(response=self.answer[2:]),dict(done=True,eval_count=4,eval_duration=10**9)]
             return httpx.Response(200,text='\n'.join(map(json.dumps,lines)))
         client=httpx.AsyncClient
@@ -171,6 +174,43 @@ class TestAssistant(unittest.TestCase):
         self.assertIsNone(self.ai.claim())
         asyncio.run(self.ai.run(row))
         return next(v for v in self.ai.history(row[1]) if v['id']==row[0])
+
+    def test_dialog(self):
+        root=self.submit(style='short')['id']
+        self.answer='Куриные котлеты'
+        self.process()
+        self.assertNotEqual(self.other.post('/api/ai',json=dict(kind='chat',title='Как?',parent=root)).status_code,200)
+        self.submit(parent=root,style='long',regenerate=True)
+        child=self.process()
+        self.assertEqual(child['root'],root)
+        self.assertIn(self.answer,self.calls[-1]['prompt'])
+        self.assertGreater(self.calls[-1]['options']['seed'],0)
+        self.assertGreater(self.calls[-1]['options']['num_predict'],self.calls[-2]['options']['num_predict'])
+
+    def test_air_recipe(self):
+        items={'Куриный фарш':250,'Российский сыр':30,'Ананас':50}
+        brief=dict(days=2,budget=300,servings=2,tool='air',required=list(items),onhand={'Куриный фарш':500})
+        draft=dict(question='На два дня',foods=items,gear=['air'],minutes=40)
+        self.submit('recipe',draft=draft,brief=brief)
+        recipe=dict(items=items,name='Котлеты',steps=['Смешать','Слепить','Запечь','Проверить','Подать'],time=30,breakfast=False,tools=['air'])
+        self.answer=json.dumps(recipe)
+        self.assertEqual(self.process()['result']['items'],items)
+        self.assertEqual(self.calls[-1]['format']['properties']['items']['required'],list(items))
+        self.submit('recipe',draft=draft,brief=brief,regenerate=True)
+        self.answer=json.dumps(dict(recipe,items={'Ананас':50}))
+        self.assertEqual(self.process()['status'],'failed')
+
+    def test_tuning(self):
+        data=dict(model='gemma3:4b',mode='tune')
+        self.assertNotEqual(self.other.post('/api/admin/ai',json=data).status_code,200)
+        with patch('src.chef.capacity',return_value=8):
+            self.assertEqual(self.api.post('/api/admin/ai',json=data).status_code,200)
+            self.assertEqual(self.process()['result']['chosen'],6)
+        self.submit()
+        self.process()
+        self.assertEqual(self.calls[-1]['options']['num_thread'],6)
+        self.assertTrue(self.api.get('/api/admin/ai').json()['samples'])
+        self.assertEqual(self.api.post('/api/admin/ai',json=dict(data,mode='auto')).status_code,200)
 
     def test_fast_chat(self):
         uid=self.api.post('/api/ai',json=dict(kind='chat',title='привет, что умеешь?')).json()['id']
